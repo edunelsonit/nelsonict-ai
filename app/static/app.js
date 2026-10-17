@@ -55,6 +55,72 @@ function setChatStatus(message, linger=0) {
   $("chat-status").hidden=!message;$("chat-status-text").textContent=message||"";
   if(linger)chatStatusTimer=setTimeout(()=>{if(!state.busy)setChatStatus("");},linger);
 }
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const speechButton = $("speech-input");
+const speechTitle = "Voice input uses your browser's speech recognition; audio handling depends on your browser and provider.";
+if (SpeechRecognition) {
+  const recognition = new SpeechRecognition();
+  recognition.lang = navigator.language || "en-US";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  let listening = false, prefix = "", finalTranscript = "", speechError = "", hasTranscript = false;
+  recognition.onstart = () => {
+    listening = true;
+    speechButton.textContent = "■";
+    speechButton.setAttribute("aria-label", "Stop voice input");
+    speechButton.title = "Stop voice input";
+    $("send").disabled = true;
+    setChatStatus("Listening. Audio handling depends on your browser speech provider.");
+  };
+  recognition.onresult = event => {
+    let interim = "";
+    for (let index = event.resultIndex; index < event.results.length; index++) {
+      const transcript = event.results[index][0]?.transcript?.trim();
+      if (!transcript) continue;
+      if (event.results[index].isFinal) finalTranscript = [finalTranscript, transcript].filter(Boolean).join(" ");
+      else interim = [interim, transcript].filter(Boolean).join(" ");
+    }
+    const transcript = [finalTranscript, interim].filter(Boolean).join(" ");
+    hasTranscript = Boolean(transcript);
+    $("question").value = [prefix, transcript].filter(Boolean).join(" ").slice(0, 12000);
+  };
+  recognition.onerror = event => {
+    const errors = {
+      "not-allowed": "Microphone permission was denied. Allow access in your browser settings.",
+      "service-not-allowed": "The browser speech recognition service is unavailable.",
+      "audio-capture": "No microphone is available.",
+      "network": "Speech recognition failed. Check your browser's connection.",
+      "no-speech": "No speech detected. Try again."
+    };
+    if (event.error !== "aborted") speechError = errors[event.error] || "Voice input failed. Try again.";
+  };
+  recognition.onend = () => {
+    listening = false;
+    speechButton.textContent = "🎙";
+    speechButton.setAttribute("aria-label", "Start voice input");
+    speechButton.title = speechTitle;
+    $("send").disabled = state.busy;
+    setChatStatus(speechError || (hasTranscript ? "Voice input added. Review the text before sending." : "No speech detected. Try again."), 5000);
+    speechError = "";
+  };
+  on("speech-input", "click", () => {
+    if (listening) {
+      recognition.stop();
+      return;
+    }
+    if (state.busy) return;
+    prefix = $("question").value.trimEnd();
+    finalTranscript = "";
+    speechError = "";
+    hasTranscript = false;
+    try { recognition.start(); } catch (error) { notify("Could not start voice input: " + error.message); }
+  });
+} else {
+  speechButton.disabled = true;
+  speechButton.setAttribute("aria-label", "Voice input is not supported by this browser");
+  speechButton.title = "Voice input is not supported by this browser.";
+}
+
 function showView(view) {
   document.querySelectorAll(".view").forEach(el => el.hidden = el.id !== "view-" + view);
   document.querySelectorAll("[data-view]").forEach(el => el.classList.toggle("active", el.dataset.view === view));
@@ -577,6 +643,14 @@ on('wizard-test','click',async()=>{
   finally {$("wizard-test").disabled=false;}
 });
 on('wizard-complete','click',async()=>{await api('/system/complete',{method:'POST'});notify('Setup complete.');showView('chat');});
+on('wizard-skip-knowledge','click',async()=>{
+  await api('/system/complete',{method:'POST'});
+  $("chat-mode").value='general';
+  $("chat-mode").dispatchEvent(new Event('change'));
+  $("chat-task").value='question';
+  notify('Setup complete. You can add documents later from Knowledge.');
+  showView('chat');
+});
 on('save-profile','click',async()=>{
   await api('/model-profiles',{method:'POST',body:{name:$("profile-name").value,config:modelFormConfig()}});
   await refreshProfiles();notify('Profile saved.');

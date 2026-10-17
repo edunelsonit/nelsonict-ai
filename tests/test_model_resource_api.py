@@ -169,6 +169,19 @@ def test_chat_stream_uses_supported_chat_completion_arguments():
                                         "max_tokens": 128, "temperature": 0.4}
 
 
+def test_chat_stream_hides_think_blocks_split_across_chunks():
+    class ChatModel:
+        def create_chat_completion(self, *, messages, stream, max_tokens, temperature):
+            return iter([{"choices": [{"delta": {"content": text}}]} for text in
+                         ["Hello. <thi", "nk>Private reasoning", " continues.</think", ">Final answer."]])
+
+    instance = ModelRuntime()
+    instance.model = ChatModel()
+    instance.config = {"max_tokens": 128, "temperature": 0.4}
+    assert "".join(instance.stream([{"role": "user", "content": "Hi"}], threading.Event())) == \
+        "Hello. Final answer."
+
+
 def test_chat_stream_uses_structured_content_for_matching_gguf_template():
     class ChatModel:
         metadata = {"tokenizer.chat_template": "{{ message['content'][0]['type'] }}"}

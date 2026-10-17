@@ -6,12 +6,17 @@ const errors=[];
 const console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));
 const dom=new JSDOM(fs.readFileSync('app/static/index.html','utf8'),{url:'http://localhost',runScripts:'outside-only',virtualConsole:console});
 const w=dom.window,d=w.document,calls=[];
+w.SpeechRecognition=class {
+ constructor(){w.speechRecognition=this;}
+ start(){this.onstart();}
+ stop(){this.onend();}
+};
 const knowledge=[{id:1,name:'Shared training',documents:1,permission:'owner'}];
 const fixtures={
  '/setup':{required:false},'/me':{id:1,username:'test-owner',role:'admin',csrf:'fixture'},
  '/conversations':[], '/knowledge':knowledge, '/assistants':[],
  '/status':{model:{loaded:false},worker_online:true,search:'keyword',upload_limit_mb:25,storage_limit_mb:250},
- '/system/check':{os:'Linux',cpu:'Test CPU',cores:4,ram_total:16*1073741824,ram_available:8*1073741824,disk_free:100*1073741824,models_writable:true,nvidia_devices:[],dependencies:{inference:false},inference_backend:{gpu_offload:false,error:null},installation_help:{inference:'Install inference'},recommended:{context:2048,threads:2},worker_online:true,wizard_complete:false},
+ '/system/check':{os:'Linux',cpu:'Test CPU',cores:4,ram_total:16*1073741824,ram_available:8*1073741824,disk_free:100*1073741824,models_writable:true,nvidia_devices:[],dependencies:{inference:false},inference_backend:{gpu_offload:false,error:null},installation_help:{inference:'Install inference'},recommended:{context:2048,threads:2},worker_online:true,wizard_complete:false},'/system/complete':{ok:true},
  '/models/downloads':[],
  '/models':{models:[{filename:'local.gguf',bytes:2*1073741824},{filename:'large.gguf',bytes:12*1073741824}],loaded:false},
  '/models/load':{loaded:true},
@@ -40,6 +45,19 @@ const flush=()=>new Promise(r=>setTimeout(r,30));
  assert.equal(d.getElementById('workspace').hidden,false);
  assert.equal(d.getElementById('view-wizard').hidden,false);
  assert.match(d.getElementById('machine-report').textContent,/Test CPU/);
+ d.getElementById('wizard-skip-knowledge').click();await flush();
+ assert.ok(calls.some(call=>call.path==='/system/complete'));
+ assert.equal(d.getElementById('chat-mode').value,'general');assert.equal(d.getElementById('chat-kb').disabled,true);
+ assert.equal(d.getElementById('view-chat').hidden,false);
+ const speechButton=d.getElementById('speech-input');d.getElementById('question').value='Existing text';speechButton.click();
+ assert.equal(speechButton.getAttribute('aria-label'),'Stop voice input');
+ const spoken=[{transcript:'Voice dictated text'}];spoken.isFinal=true;
+ w.speechRecognition.onresult({resultIndex:0,results:[spoken]});
+ assert.equal(d.getElementById('question').value,'Existing text Voice dictated text');
+ speechButton.click();
+ assert.equal(speechButton.getAttribute('aria-label'),'Start voice input');
+ assert.equal(d.getElementById('chat-status-text').textContent,'Voice input added. Review the text before sending.');
+ assert.equal(calls.some(call=>call.path.includes('/chat')),false,'Dictation must not send the message automatically');
  d.getElementById('wizard-models').click();await flush();
  assert.equal(d.getElementById('view-models').hidden,false);
  assert.equal(d.getElementById('load-model').disabled,true);

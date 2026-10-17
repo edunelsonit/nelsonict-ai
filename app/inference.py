@@ -124,17 +124,45 @@ class ModelRuntime:
         return [{**message, "content": [{"type": "text", "text": message["content"]}]}
                 if isinstance(message["content"], str) else message for message in messages]
 
+    def _without_thoughts(self, chunks):
+        pending = ""
+        thinking = False
+        for chunk in chunks:
+            pending += chunk
+            while pending:
+                marker = "</think>" if thinking else "<think>"
+                position = pending.find(marker)
+                if position >= 0:
+                    visible = pending[:position]
+                    if visible and not thinking:
+                        yield visible
+                    pending = pending[position + len(marker):]
+                    thinking = not thinking
+                    continue
+                held = 0
+                for size in range(min(len(pending), len(marker) - 1), 0, -1):
+                    if marker.startswith(pending[-size:]):
+                        held = size
+                        break
+                visible = pending[:-held] if held else pending
+                if visible and not thinking:
+                    yield visible
+                pending = pending[-held:] if held else ""
+                break
+
     def stream(self, messages, stop):
         started = time.monotonic()
         events = self.model.create_chat_completion(
             messages=self._chat_messages(messages), stream=True, max_tokens=self.config["max_tokens"],
             temperature=self.config["temperature"])
-        for item in events:
-            if stop.is_set() or time.monotonic() - started > 300:
-                break
-            text = item["choices"][0].get("delta", {}).get("content")
-            if text:
-                yield text
+        def content_chunks():
+            for item in events:
+                if stop.is_set() or time.monotonic() - started > 300:
+                    break
+                text = item["choices"][0].get("delta", {}).get("content")
+                if text:
+                    yield text
+        yield from self._without_thoughts(content_chunks())
         if time.monotonic() - started > 300:
             raise TimeoutError("Generation time limit reached; partial answer saved.")
 

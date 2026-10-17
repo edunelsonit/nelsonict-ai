@@ -199,6 +199,20 @@ def test_streaming_chat_persists_sources(admin,kb,monkeypatch):
     assert not runtime.gate.locked()
 
 
+def test_chat_prompt_uses_helpful_baseline_and_document_grounding(admin,kb,monkeypatch):
+    indexed(admin,kb)
+    fake_model(monkeypatch)
+    captured=[]
+    monkeypatch.setattr(runtime,"stream",lambda messages,stop: captured.extend(messages) or iter(["Answer [S1]."]))
+    convo=admin.post("/api/conversations",json={}).json()["id"]
+    response=admin.post(f"/api/conversations/{convo}/chat",json={"content":"What is available?","kb_id":kb})
+    assert response.status_code == 200
+    system=captured[0]["content"]
+    assert "Help the user accomplish their actual goal" in system
+    assert "Use only the source passages below" in system
+    assert "exact supplied identifiers" in system
+
+
 def test_generation_failure_saves_partial_answer(admin,monkeypatch):
     fake_model(monkeypatch)
     def failure(messages,stop):
