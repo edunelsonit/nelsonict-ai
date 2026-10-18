@@ -57,11 +57,31 @@ function setChatStatus(message, linger=0) {
 }
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const speechButton = $("speech-input");
+const speechSelect = $("speech-language");
 const speechTitle = "Voice input uses your browser's speech recognition; audio handling depends on your browser and provider.";
+function normalizeSpeechLanguage(value) {
+  const options = Array.from(speechSelect?.options || []);
+  if (!value || !options.length) return "en-US";
+  if (options.some(option => option.value === value)) return value;
+  const base = value.split("-")[0];
+  const match = options.find(option => option.value.startsWith(base));
+  return match ? match.value : "en-US";
+}
+if (speechSelect) {
+  const preferred = localStorage.getItem("nelson-speech-language") || navigator.language || "en-US";
+  speechSelect.value = normalizeSpeechLanguage(preferred);
+  speechSelect.addEventListener("change", () => {
+    const value = normalizeSpeechLanguage(speechSelect.value);
+    speechSelect.value = value;
+    localStorage.setItem("nelson-speech-language", value);
+    if (recognition) recognition.lang = value;
+  });
+}
 if (SpeechRecognition) {
   const recognition = new SpeechRecognition();
-  recognition.lang = navigator.language || "en-US";
+  recognition.lang = normalizeSpeechLanguage(speechSelect?.value || navigator.language || "en-US");
   recognition.interimResults = true;
+  recognition.maxAlternatives = 3;
   recognition.continuous = false;
   let listening = false, prefix = "", finalTranscript = "", speechError = "", hasTranscript = false;
   recognition.onstart = () => {
@@ -75,9 +95,10 @@ if (SpeechRecognition) {
   recognition.onresult = event => {
     let interim = "";
     for (let index = event.resultIndex; index < event.results.length; index++) {
-      const transcript = event.results[index][0]?.transcript?.trim();
+      const result = event.results[index];
+      const transcript = result[0]?.transcript?.trim();
       if (!transcript) continue;
-      if (event.results[index].isFinal) finalTranscript = [finalTranscript, transcript].filter(Boolean).join(" ");
+      if (result.isFinal) finalTranscript = [finalTranscript, transcript].filter(Boolean).join(" ");
       else interim = [interim, transcript].filter(Boolean).join(" ");
     }
     const transcript = [finalTranscript, interim].filter(Boolean).join(" ");
@@ -113,7 +134,10 @@ if (SpeechRecognition) {
     finalTranscript = "";
     speechError = "";
     hasTranscript = false;
-    try { recognition.start(); } catch (error) { notify("Could not start voice input: " + error.message); }
+    try {
+      recognition.lang = normalizeSpeechLanguage(speechSelect?.value || navigator.language || "en-US");
+      recognition.start();
+    } catch (error) { notify("Could not start voice input: " + error.message); }
   });
 } else {
   speechButton.disabled = true;
@@ -299,7 +323,7 @@ function renderModelResources() {
   for(const option of $("model-file").options) {
     if(!option.value)continue;
     const fit=fresh ? report.models.find(m=>m.filename===option.value) : null;
-    option.disabled=false;
+    option.disabled=Boolean(fit && !fit.allowed);
     option.textContent=(option.dataset.label || option.value)+(fit && !fit.allowed ? " · exceeds current budget" : "");
   }
   $("model-resource-memory").textContent=report ? "RAM: "+formatMemory(report.ram_available)+" available / "+formatMemory(report.ram_total)+" total. Reserved for other work: "+formatMemory(report.reserve_bytes)+". Model budget: "+formatMemory(report.budget_bytes)+"." : "Available RAM has not been checked for these settings.";
@@ -605,7 +629,7 @@ function applySuggestedCpuSettings(recommended) {
   $("model-context").value=recommended.context;$("model-threads").value=recommended.threads;$("model-gpu").value=0;
   const responseLimit=Math.max(64,Math.floor(recommended.context/2));
   const current=Number($("model-tokens").value);
-  $("model-tokens").value=Math.min(Number.isInteger(current) && current>=64 ? current : 512,responseLimit);
+  $("model-tokens").value=Math.min(Number.isInteger(current) && current>=64 ? current : 256,responseLimit);
 }
 async function refreshProfiles() {
   modelProfiles=await api('/model-profiles');

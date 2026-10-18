@@ -60,7 +60,7 @@
  </div>
  <form id="chat-form" class="composer" aria-busy="false"><textarea id="question" placeholder="Ask Nelsonict AI…" rows="2" maxlength="12000" required aria-label="Your message"></textarea>
  <div id="chat-status" class="chat-status" role="status" aria-live="polite" hidden><span class="chat-status-dot" aria-hidden="true"></span><span id="chat-status-text"></span></div>
- <div><small id="chat-hint">Document answers include retrieved passages for you to verify.</small><button type="button" id="stop" hidden>Stop</button><button type="button" id="speech-input" class="quiet" aria-label="Start voice input" title="Voice input uses your browser's speech recognition; audio handling depends on your browser and provider.">🎙</button><button class="primary" id="send">Send ↑</button></div></form>
+ <div><small id="chat-hint">Document answers include retrieved passages for you to verify.</small><label class="voice-language" for="speech-language">Voice language<select id="speech-language" aria-label="Voice input language"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="fr-FR">Français</option><option value="es-ES">Español</option><option value="de-DE">Deutsch</option></select></label><button type="button" id="stop" hidden>Stop</button><button type="button" id="speech-input" class="quiet" aria-label="Start voice input" title="Voice input uses your browser's speech recognition; audio handling depends on your browser and provider.">🎙</button><button class="primary" id="send">Send ↑</button></div></form>
  <p class="chat-footnote">AI can make mistakes. Check important answers against the original sources.</p>
  </section>
  <section id="view-knowledge" class="view" hidden>
@@ -100,7 +100,7 @@
  <div class="two-column"><label>Context tokens<input id="model-context" type="number" min="1024" max="32768" value="4096" required></label>
  <label>CPU threads<input id="model-threads" type="number" min="1" max="128" value="4" required></label>
  <label>GPU layers<input id="model-gpu" type="number" min="-1" max="200" value="0" required></label>
- <label>Maximum response tokens<input id="model-tokens" type="number" min="64" max="2048" value="512" required></label></div>
+ <label>Maximum response tokens<input id="model-tokens" type="number" min="64" max="2048" value="256" required></label></div>
  <label>Temperature<input id="model-temperature" type="number" min="0" max="1.5" step="0.1" value="0.3" required></label>
  <label>Chat format override<input id="model-format" placeholder="Leave empty to use GGUF metadata" maxlength="80"></label>
  <div class="row"><button class="primary" id="load-model" disabled>Load model</button><button type="button" id="unload-model">Unload</button></div></form>

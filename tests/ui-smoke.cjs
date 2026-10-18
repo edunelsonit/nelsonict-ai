@@ -44,6 +44,8 @@ const flush=()=>new Promise(r=>setTimeout(r,30));
  await flush();
  assert.equal(d.getElementById('workspace').hidden,false);
  assert.equal(d.getElementById('view-wizard').hidden,false);
+ assert.equal(d.getElementById('model-tokens').value,'256');
+ assert.ok(d.getElementById('speech-language'));
  assert.match(d.getElementById('machine-report').textContent,/Test CPU/);
  d.getElementById('wizard-skip-knowledge').click();await flush();
  assert.ok(calls.some(call=>call.path==='/system/complete'));

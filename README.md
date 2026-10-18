@@ -131,6 +131,25 @@ docker compose down
 
 Stopping Compose preserves the named volume. **Do not use the -v option with down unless you intend to delete stored data.**
 
+## Useful CLI commands
+
+The application ships with a small admin CLI for first-run setup, backup/restore, emergency recovery, and local launches. Use the native commands from the project root, or run them inside the Docker app container with `docker compose exec app python -m app.cli ...`.
+
+~~~bash
+python -m app.cli setup-token
+python -m app.cli recovery-token
+python -m app.cli backup backup.zip
+python -m app.cli restore backup.zip --destination /path/to/new-data
+python -m app.cli reset-password admin
+python -m app.cli run --host 127.0.0.1 --port 8000
+~~~
+
+- `setup-token` prints the one-time administrator setup token before the first account exists.
+- `recovery-token` prints or rotates the local recovery token used if every administrator is locked out.
+- `backup` saves a portable archive for guided restore or migration.
+- `restore` rebuilds a fresh data directory and prints the follow-up settings to review.
+- `reset-password` updates a user password interactively and revokes existing sessions.
+
 ## Native installation — Ubuntu / Debian
 
 Use Python 3.11 or 3.12; automated Linux checks use 3.12.
@@ -262,7 +281,7 @@ For native installation, choose the listening address with `python -m app.cli ru
 | Context | `4096` | 1,024–32,768 tokens; the selected model may have a lower supported limit. |
 | CPU threads | `4` | 1–128; select a sensible count for available CPU capacity. |
 | GPU layers | `0` | −1–200; `0` uses CPU, `-1` requests all layers when the native build supports it. |
-| Response tokens | `512` | 64–2,048 tokens, within the available context budget. |
+| Response tokens | `256` | 64–2,048 tokens, within the available context budget. Lower values reduce generation latency. |
 | Temperature | `0.3` | 0–1.5. |
 | Chat format | blank | Use GGUF metadata unless a compatible explicit override is needed. |
 

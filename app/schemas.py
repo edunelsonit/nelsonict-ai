@@ -51,7 +51,7 @@ class ModelConfig(BaseModel):
     threads: int = Field(default=4, ge=1, le=128)
     gpu_layers: int = Field(default=0, ge=-1, le=200)
     chat_format: str | None = Field(default=None, max_length=80)
-    max_tokens: int = Field(default=512, ge=64, le=2048)
+    max_tokens: int = Field(default=256, ge=64, le=2048)
     temperature: float = Field(default=0.3, ge=0, le=1.5)
 
 
