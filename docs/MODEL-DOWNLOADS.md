@@ -5,12 +5,10 @@ Administrators can download public model files directly onto the Nelsonict AI se
 ## Hugging Face
 
 1. Choose **Hugging Face repository**.
-2. Enter the repository ID, such as `owner/model-GGUF`.
-3. Copy the exact GGUF file path from the repository's file listing, including any subdirectory. Select a quantization that fits your RAM/VRAM and has a licence suitable for your use.
-4. Leave revision as `main`, or enter a branch, tag or commit. A commit plus a publisher-provided checksum is preferable for reproducible installations.
-5. Optionally enter a local filename and the publisher's expected SHA-256.
-6. Start the download. Watch progress or cancel it in Models.
-7. When complete, review the memory assessment in Models. If the file fits, click **Select in model form**, review context/CPU/GPU settings, then **Load model**. **Choose model for this system** can instead select the largest installed file that passes the estimate at the suggested context and apply CPU settings to the form; it lowers context only if no file fits.
+2. Paste the repository page link, such as `https://huggingface.co/owner/model-GGUF`. The downloader checks the system's available model-memory budget, then selects a GGUF that fits, preferring smaller common Q4 quantizations to reduce response latency.
+3. Optionally enter a local filename and the publisher's expected SHA-256.
+4. Start the download. Watch progress or cancel it in Models.
+5. When complete, review the memory assessment in Models. If the file fits, click **Select in model form**, review context/CPU/GPU settings, then **Load model**. **Choose model for this system** can instead select the largest installed file that passes the estimate at the suggested context and apply CPU settings to the form; it lowers context only if no file fits.
 
 The form builds a Hugging Face `resolve` URL. Hugging Face file-page links containing `/blob/` also work through the direct URL option: they are converted to `/resolve/`. See the upstream [download documentation](https://huggingface.co/docs/hub/models-downloading).
 

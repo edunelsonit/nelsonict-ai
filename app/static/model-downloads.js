@@ -3,15 +3,27 @@ let downloadRefreshing=false, lastDownloadStates=new Map();
 on('download-source','change',()=>{
   const hf=$('download-source').value==='huggingface';
   $('download-hf-fields').hidden=!hf;$('download-url-label').hidden=hf;$('download-url').required=!hf;
-  for(const id of ['download-repo','download-hf-file','download-revision'])$(id).required=hf;
+  $('download-repo').required=hf;
 });
 on('model-download-form','submit',async e=>{
   e.preventDefault();let url=$('download-url').value.trim();
   if($('download-source').value==='huggingface'){
-    const repo=$('download-repo').value.trim(),file=$('download-hf-file').value.trim(),revision=$('download-revision').value.trim();
-    if(!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repo))throw new Error('Enter a Hugging Face repository as owner/model.');
-    if(!file.toLowerCase().endsWith('.gguf') || file.split('/').some(x=>!x||x==='.'||x==='..'))throw new Error('Enter the GGUF file path shown in the repository.');
-    url='https://huggingface.co/'+repo+'/resolve/'+encodeURIComponent(revision)+'/'+file.split('/').map(encodeURIComponent).join('/');
+    const value=$('download-repo').value.trim();let parsed;
+    try{parsed=new URL(value);}catch{throw new Error('Enter a valid Hugging Face repository link.');}
+    if(parsed.protocol!=='https:'||!['huggingface.co','www.huggingface.co'].includes(parsed.hostname.toLowerCase()))throw new Error('Enter a valid Hugging Face repository link.');
+    const parts=parsed.pathname.split('/').filter(Boolean);
+    if(parts.length!==2)throw new Error('Enter a repository link such as https://huggingface.co/owner/model.');
+    let listing, capacity;
+    try{const response=await fetch('https://huggingface.co/api/models/'+parts.map(encodeURIComponent).join('/'));if(!response.ok)throw new Error();listing=await response.json();}catch{throw new Error('Could not read that public Hugging Face repository.');}
+    try{capacity=await api('/models/resources?context=2048');}catch{throw new Error('Could not check this system\'s capacity before choosing a model.');}
+    const files=(listing.siblings||[]).filter(item=>item&&typeof item.rfilename==='string'&&item.rfilename.toLowerCase().endsWith('.gguf'));
+    if(!files.length)throw new Error('That repository does not contain a GGUF file.');
+    const budget=Number(capacity.budget_bytes)||0;
+    const score=item=>{const name=item.rfilename.toLowerCase(),size=Number(item.size)||0,fit=size>0&&size*1.35<=budget;return [fit?0:1,size||Number.MAX_SAFE_INTEGER,name.includes('q4_k_m')?0:name.includes('q4_k_s')?1:name.includes('q4_0')?2:3,name];};
+    files.sort((a,b)=>{const aa=score(a),bb=score(b);for(let i=0;i<aa.length-1;i++)if(aa[i]!==bb[i])return aa[i]-bb[i];return aa[3].localeCompare(bb[3]);});
+    const chosen=files[0],chosenSize=Number(chosen.size)||0;
+    if(chosenSize&&budget&&chosenSize*1.35>budget)throw new Error('No GGUF in that repository fits this system\'s available memory. Choose a smaller repository or free memory first.');
+    url='https://huggingface.co/'+parts.map(encodeURIComponent).join('/')+'/resolve/main/'+chosen.rfilename.split('/').map(encodeURIComponent).join('/');
   }
   $('download-start').disabled=true;
   try{await api('/models/downloads',{method:'POST',body:{url,filename:$('download-filename').value.trim(),sha256:$('download-sha').value.trim()}});notify('Model download started on the server.');await refreshDownloads();}
