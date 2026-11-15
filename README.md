@@ -99,6 +99,8 @@ Version 1.2 was merged into main in [PR #1](https://github.com/edunelsonit/nelso
 
 Internet access is needed to obtain dependencies and models. Normal chat and document processing can operate offline after installation. There is no required external AI API key. GPU acceleration is optional and depends on your installed inference build.
 
+The Docker image includes the Ollama client and faster-whisper runtime, but not Ollama itself or model weights. The administrator dashboard needs outbound HTTPS access when downloading GGUF or faster-whisper models. After models are installed, voice transcription and local chat can operate without internet. To use Ollama, run Ollama separately on the host or another machine.
+
 Voice input requires the inference dependencies from `requirements-inference.txt`. On first use, the default `small` faster-whisper model is downloaded once. To remain strictly offline, download or copy a faster-whisper model directory first and set `NELSON_TRANSCRIPTION_MODEL` to that local directory. After transcription, voice input is submitted through the same conversation, retrieval, history, and response flow as typed chat.
 
 ## Quick start — Docker CPU

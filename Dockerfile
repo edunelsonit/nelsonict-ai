@@ -6,7 +6,7 @@ COPY requirements.txt requirements-inference.txt requirements-ocr.txt ./
 RUN pip wheel --wheel-dir=/wheels -r requirements.txt -r requirements-inference.txt -r requirements-ocr.txt
 
 FROM python:3.12-slim-bookworm
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     NELSON_DATA_DIR=/app/data NELSON_MODELS_DIR=/app/models
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 tesseract-ocr tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
 COPY --from=build /wheels /wheels
