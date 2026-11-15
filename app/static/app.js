@@ -121,7 +121,10 @@ if (SpeechRecognition) {
     speechButton.setAttribute("aria-label", "Start voice input");
     speechButton.title = speechTitle;
     $("send").disabled = state.busy;
-    setChatStatus(speechError || (hasTranscript ? "Voice input added. Review the text before sending." : "No speech detected. Try again."), 5000);
+    if (hasTranscript && !speechError) {
+      setChatStatus("Voice input received. Sending to chat…");
+      setTimeout(() => { if (!$('question').value.trim() || state.busy) return; $('chat-form').requestSubmit(); }, 0);
+    } else setChatStatus(speechError || "No speech detected. Try again.", 5000);
     speechError = "";
   };
   on("speech-input", "click", () => {
@@ -160,7 +163,10 @@ if (SpeechRecognition) {
         form.append("language", normalizeSpeechLanguage(speechSelect?.value || navigator.language || "en-US").split("-")[0]);
         const result = await api("/transcribe", {method: "POST", body: form});
         $("question").value = [prefix, result.text].filter(Boolean).join(" ").slice(0, 12000);
-        setChatStatus(result.text ? "Offline voice input added. Review the text before sending." : "No speech detected. Try again.", 5000);
+        if (result.text) {
+          setChatStatus("Voice input received. Sending to chat…");
+          setTimeout(() => { if (!$('question').value.trim() || state.busy) return; $('chat-form').requestSubmit(); }, 0);
+        } else setChatStatus("No speech detected. Try again.", 5000);
       } catch (error) { setChatStatus(""); notify(error.message); }
       speechButton.textContent = "🎙"; speechButton.setAttribute("aria-label", "Start offline voice input");
       speechButton.title = "Record audio and transcribe locally on this computer."; recording = false;
@@ -208,11 +214,32 @@ function renderSources(container, sources) {
   });
   container.append(details);
 }
+function cleanResponse(value) {
+  return String(value || "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<\/?think>/gi, "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+async function copyResponse(text, copyButton) {
+  const value=cleanResponse(text);
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch {
+    const area=node("textarea");area.value=value;area.style.position="fixed";area.style.opacity="0";
+    document.body.append(area);area.select();document.execCommand("copy");area.remove();
+  }
+  const original=copyButton.textContent;copyButton.textContent="Copied";
+  setTimeout(()=>{copyButton.textContent=original;},1500);
+}
 function message(role, content, sources=[], status="complete") {
   const article = node("article", undefined, "message " + role);
   article.append(node("div", role === "user" ? "YOU" : "NELSONICT AI", "message-label"));
-  const text = node("div", content, "message-text");
+  const text = node("div", role === "assistant" ? cleanResponse(content) : content, "message-text");
   article.append(text);
+  if (role === "assistant") article.append(button("Copy", () => copyResponse(text.textContent, article.querySelector("button")), "quiet copy-response"));
   if (sources.length) renderCitedText(text, content, sources);
   renderSources(article, sources);
   if (status !== "complete" && status !== "generating") article.append(node("small", status, "muted"));
@@ -326,8 +353,11 @@ async function refreshModels() {
       }
     }
     modelSafety.initialized=true;modelSafety.serverLoading=Boolean(result.loading);
+    const active=result.loaded?result.config.filename:"";
+    $("model-details").dataset.active=active;
     $("model-details").textContent=result.loading?"Loading model…":result.error?"Load error: "+result.error:
-      result.loaded?"Loaded: "+result.config.filename+(result.busy?" · responding":" · ready"):"No model loaded.";
+      result.loaded?"Loaded: "+active+(result.busy?" · responding":" · ready"):"No model loaded. Select a compatible GGUF to begin.";
+    updateModelAction();
   } catch(error) {
     if(version===modelSafety.filesVersion)modelSafety.error="Could not refresh model files: "+error.message;
     throw error;
@@ -338,6 +368,12 @@ async function refreshModels() {
 }
 function formatMemory(bytes) {
   return typeof bytes==="number" && Number.isFinite(bytes) ? (bytes/1073741824).toFixed(2)+" GiB" : "unavailable";
+}
+function updateModelAction() {
+  const selected=$("model-file").value,active=$("model-details").dataset.active||"";
+  const switching=Boolean(active&&selected&&active!==selected);
+  $("load-model").textContent=switching?"Switch to selected model":"Load selected model";
+  $("model-switch-status").textContent=switching?"Active: "+active+" · selected: "+selected:"Select a model to load it on this server.";
 }
 function freshModelResources() {
   return !modelSafety.pending && !modelSafety.filesRefreshing && modelSafety.report &&
@@ -473,7 +509,8 @@ on("chat-form","submit",async e=>{
   const assistant=state.assistants.find(x=>x.id===Number($("chat-assistant").value));
   if(mode==="documents" && !kb_id && !assistant?.kb_id) throw new Error("Select a knowledge base first.");
   state.busy=true; $("chat-form").setAttribute("aria-busy","true");$("send").disabled=true;$("send").textContent="Working…";$("stop").hidden=false;setChatStatus("Sending your request…");
-  let finalStatus="";
+  let finalStatus="", responseStarted=0, responseTimer=null;
+  const responseTime=()=>((performance.now()-responseStarted)/1000).toFixed(1)+"s";
   try {
     if(!state.conversation) {
       setChatStatus("Creating conversation…");
@@ -482,6 +519,8 @@ on("chat-form","submit",async e=>{
       await refreshLists();
     }
     setChatStatus("Request received. Waiting for the model…");
+    responseStarted=performance.now();
+    responseTimer=setInterval(()=>setChatStatus("Model responding… "+responseTime()),100);
     const response=await fetch("/api/conversations/"+state.conversation+"/chat",{
       method:"POST",headers:{"Content-Type":"application/json","X-Nelson-Client":"web","X-CSRF-Token":state.csrf},
       body:JSON.stringify({content,mode,kb_id,task:$("chat-task").value,document_ids:Array.from($("chat-documents").selectedOptions).map(x=>Number(x.value))})
@@ -506,11 +545,14 @@ on("chat-form","submit",async e=>{
         if(event.type==="queue" || event.type==="progress") {$("chat-hint").textContent=event.message;setChatStatus(event.message);}
         if(event.type==="done") finalStatus=event.status==="complete"?"Response complete.":event.status==="cancelled"?"Response stopped.":"Response interrupted.";
       }
+      output.text.textContent=cleanResponse(output.text.textContent);
       $("messages").scrollTop=$("messages").scrollHeight;
     }
   } catch(error) {
-    finalStatus="Request failed: "+error.message;setChatStatus(finalStatus);throw error;
+    finalStatus="Request failed after "+(responseStarted?responseTime():"0.0s")+": "+error.message;setChatStatus(finalStatus);throw error;
   } finally {
+    if(responseTimer)clearInterval(responseTimer);
+    if(responseStarted && !finalStatus.startsWith("Request failed"))finalStatus=(finalStatus||"Response complete.")+" · "+responseTime();
     state.busy=false;$("chat-form").setAttribute("aria-busy","false");$("send").disabled=false;$("send").textContent="Send ↑";$("stop").hidden=true;
     $("chat-hint").textContent=mode==="general"?"Answers use the model’s general knowledge.":"Answers use passages from the selected knowledge base.";
     setChatStatus(finalStatus||"Response complete.",3500);
@@ -604,15 +646,29 @@ on("model-form","submit",async e=>{
   try {
     await refreshModelResources();
     if(!selectedModelAssessment()?.allowed)throw new Error("This model cannot load with the current resources. Review the memory check.");
-    notify("Loading model. Large files can take a few minutes.");
+    const active=$("model-details").dataset.active||"",selected=$("model-file").value;
+    if(active&&active!==selected&&!confirm("Switch from "+active+" to "+selected+"? The active model will be unloaded first."))return;
+    $("model-switch-status").textContent=(active&&active!==selected?"Switching":"Loading")+" model… Large files can take a few minutes.";
+    notify((active&&active!==selected?"Switching":"Loading")+" model. Large files can take a few minutes.");
     await api("/models/load",{method:"POST",body:modelFormConfig()});
     notify("Model loaded.");await refreshModels();await refreshStatus();await refreshWizard();
   } finally {modelSafety.loading=false;renderModelResources();}
 });
 on("unload-model","click",async()=>{await api("/models/unload",{method:"POST"});await refreshModels();await refreshStatus();});
+on("model-file","change",updateModelAction);
+on("ollama-refresh","click",async()=>{const result=await api("/ollama/models");$("ollama-url").value=result.url;$("ollama-model-list").replaceChildren(...(result.models||[]).map(item=>node("p",item.name)));$("ollama-status").textContent="Ollama connection available.";});
+on("ollama-form","submit",async e=>{e.preventDefault();$("ollama-status").textContent="Connecting to Ollama…";await api("/ollama/connect",{method:"POST",body:{url:$("ollama-url").value.trim(),model:$("ollama-model").value.trim()}});$("ollama-status").textContent="Ollama model connected. New chats will use it.";await refreshStatus();});
+on("ollama-disconnect","click",async()=>{await api("/ollama/disconnect",{method:"POST"});$("ollama-status").textContent="Ollama disconnected.";await refreshStatus();});
 on("user-form","submit",async e=>{
-  e.preventDefault();await api("/users",{method:"POST",body:{username:$("new-username").value,password:$("new-password").value,role:$("new-role").value}});
-  $("user-form").reset();await refreshUsers();notify("User created.");
+  e.preventDefault();
+  const form=$("user-form"),submit=$("create-user"),status=$("user-form-status");
+  if(!form.checkValidity()){form.reportValidity();return;}
+  submit.disabled=true;status.textContent="Creating user…";
+  try {
+    await api("/users",{method:"POST",body:{username:$("new-username").value.trim(),password:$("new-password").value,role:$("new-role").value}});
+    form.reset();await refreshUsers();status.textContent="User created successfully.";notify("User created.");
+  } catch(error) { status.textContent=error.message; throw error; }
+  finally { submit.disabled=false; }
 });
 on("reset-password-close","click",()=>$("reset-password-dialog").close());
 on("reset-password-form","submit",async e=>{

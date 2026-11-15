@@ -26,6 +26,43 @@ from .machine import inspect_gguf, system_report
 router = APIRouter(prefix='/api')
 _preview_lock = threading.Lock()
 
+TRANSCRIPTION_MODELS = {
+    'tiny': {'repo': 'Systran/faster-whisper-tiny', 'label': 'Tiny', 'size': 'about 75 MB'},
+    'base': {'repo': 'Systran/faster-whisper-base', 'label': 'Base', 'size': 'about 150 MB'},
+    'small': {'repo': 'Systran/faster-whisper-small', 'label': 'Small', 'size': 'about 500 MB'},
+    'medium': {'repo': 'Systran/faster-whisper-medium', 'label': 'Medium', 'size': 'about 1.5 GB'},
+    'large-v3': {'repo': 'Systran/faster-whisper-large-v3', 'label': 'Large V3', 'size': 'about 3 GB'},
+}
+
+
+@router.get('/transcription/models')
+def transcription_models(user=Depends(administrator)):
+    root = settings.models_dir / 'transcription'
+    return {'models': [{**item, 'name': name, 'installed': (root / name).is_dir()}
+                       for name, item in TRANSCRIPTION_MODELS.items()],
+            'selected': settings.transcription_model}
+
+
+@router.post('/transcription/models/{name}/download')
+async def download_transcription_model(name: str, user=Depends(administrator)):
+    item = TRANSCRIPTION_MODELS.get(name)
+    if not item:
+        raise HTTPException(404, 'Unknown transcription model.')
+    destination = settings.models_dir / 'transcription' / name
+    if destination.exists() and any(destination.iterdir()):
+        return {'status': 'installed', 'name': name}
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError as exc:
+        raise HTTPException(503, 'Install requirements-inference.txt to download transcription models.') from exc
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        await asyncio.to_thread(snapshot_download, repo_id=item['repo'], local_dir=str(destination))
+    except Exception as exc:
+        shutil.rmtree(destination, ignore_errors=True)
+        raise HTTPException(502, 'Transcription model download failed: ' + str(exc)[:300]) from exc
+    return {'status': 'installed', 'name': name}
+
 def serial_preview(fn):
     @wraps(fn)
     def wrapped(*args, **kwargs):

@@ -1,6 +1,6 @@
 # Architecture
 
-Nelsonict AI 1.2 is a single-host application with a FastAPI server, self-contained browser interface, local GGUF inference, SQLite storage and one document worker. No separate vector database, Redis, frontend build service or external AI API is required.
+Nelsonict AI 1.2 is a single-host application with a FastAPI server, self-contained browser interface, local GGUF or optional Ollama inference, SQLite storage and one document worker. Ollama is a separately managed optional inference service.
 
 ## Runtime responsibilities
 
@@ -8,7 +8,7 @@ Nelsonict AI 1.2 is a single-host application with a FastAPI server, self-contai
 |---|---|
 | Browser workspace | Authenticated chat, document management, model/settings forms, evaluation and operations controls. |
 | FastAPI process | Authentication, permission checks, API/static assets, request admission and streaming. |
-| Model runtime | Holds one llama-cpp-python model and serialises model operations/generation. |
+| Model runtime | Holds one local GGUF model or one Ollama connection and serialises model operations/generation. |
 | Request scheduler | Bounded FIFO admission for private chat, evaluation and public requests. |
 | Document worker | Claims durable processing jobs, tracks heartbeat and launches an indexing subprocess per document. |
 | Indexing subprocess | Validates/extracts text, optionally performs OCR/embedding, and publishes passages atomically. |

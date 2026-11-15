@@ -55,6 +55,11 @@ class ModelConfig(BaseModel):
     temperature: float = Field(default=0.3, ge=0, le=1.5)
 
 
+class OllamaConfig(BaseModel):
+    url: str = Field(default="http://127.0.0.1:11434", min_length=8, max_length=500)
+    model: str = Field(min_length=1, max_length=200)
+
+
 class Share(BaseModel):
     username: str = Field(min_length=3, max_length=64)
     permission: Literal["reader", "editor"] = "reader"

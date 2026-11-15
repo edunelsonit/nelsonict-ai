@@ -15,6 +15,10 @@ python -m app.cli run --host 0.0.0.0 --port 8000
 
 Docker also needs NELSON_BIND_ADDRESS=0.0.0.0 and recreated containers. Allow TCP 8000 only from authorised LAN addresses. Users visit http://192.168.10.20:8000. Use HTTPS on networks where you do not trust every device.
 
+## Ollama on another machine
+
+Install Ollama on the inference machine and pull a model with `ollama pull llama3.2`. Configure Ollama to listen on its LAN address, restrict TCP port 11434 to the Nelsonict server or trusted private network, and enter `http://<ollama-host>:11434` in the administrator dashboard. Test with `curl http://<ollama-host>:11434/api/tags`. Do not expose Ollama directly to the public internet.
+
 ## HTTPS with Caddy installed on the host
 
 1. Point your domain's DNS to the server.

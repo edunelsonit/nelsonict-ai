@@ -24,19 +24,31 @@ class TranscriptionRuntime:
                 "Offline transcription is not installed. Install requirements-inference.txt."
             ) from exc
 
-        model_name = settings.transcription_model
+        model_name = settings.transcription_model.strip()
         model_path = Path(model_name)
-        if not model_path.is_absolute():
-            model_path = settings.models_dir / model_path
-        key = str(model_path)
+        if model_path.is_absolute():
+            local_path = model_path
+        else:
+            candidates = [settings.models_dir / model_path, settings.models_dir / "transcription" / model_path]
+            local_path = next((candidate for candidate in candidates if candidate.exists()), candidates[-1])
+        # A directory uses a fully offline local model. A named model such as
+        # "small" is fetched once into the faster-whisper cache, then reused
+        # offline on subsequent runs.
+        local = local_path.exists()
+        key = str(local_path) if local else model_name
         with self._lock:
             if self._model is None or self._model_key != key:
-                if not model_path.exists():
+                try:
+                    self._model = WhisperModel(key, device="cpu", compute_type="int8", local_files_only=local)
+                except Exception as exc:
+                    if local:
+                        raise RuntimeError(
+                            f"Transcription model at {local_path} could not be loaded: {exc}"
+                        ) from exc
                     raise RuntimeError(
-                        f"Offline transcription model is missing: {model_path}. "
-                        "Place a faster-whisper model there or set NELSON_TRANSCRIPTION_MODEL."
-                    )
-                self._model = WhisperModel(key, device="cpu", compute_type="int8")
+                        f"Transcription model '{model_name}' is not installed. Connect once to download it, "
+                        "or set NELSON_TRANSCRIPTION_MODEL to a local faster-whisper model directory."
+                    ) from exc
                 self._model_key = key
             segments, info = self._model.transcribe(
                 str(audio_path), language=language or None, vad_filter=True,

@@ -29,7 +29,7 @@ from .document_chat import selected_documents, all_passages, summarise
 from .security import knowledge_access
 from .formats import validate, FORMATS
 from .schemas import Share, Profile
-from .schemas import Credentials, Setup, NewUser, Password, Recovery, Name, Assistant, Conversation, Chat, ModelConfig
+from .schemas import Credentials, Setup, NewUser, Password, Recovery, Name, Assistant, Conversation, Chat, ModelConfig, OllamaConfig
 from .security import current_user, administrator, owned, owned_document, rate_limit, token_hash, hasher, verify
 from .transcription import transcription_runtime
 
@@ -160,7 +160,7 @@ async def protections(request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
-        "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+        "connect-src 'self' https://huggingface.co https://www.huggingface.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
     if request.url.path.startswith("/widget/"):
         try:
             from .public_widget import live_site
@@ -258,9 +258,10 @@ def users(user=Depends(administrator)):
 
 @app.post("/api/users", status_code=201)
 def add_user(body: NewUser, user=Depends(administrator)):
+    username = body.username.strip().lower()
     try:
         identifier = db.execute("INSERT INTO users(username,password,role) VALUES(?,?,?)",
-                                (body.username.lower(), hasher.hash(body.password), body.role))
+                                (username, hasher.hash(body.password), body.role))
     except sqlite3.IntegrityError:
         raise HTTPException(409, "Username already exists.")
     return {"id": identifier}
@@ -626,6 +627,28 @@ def status(user=Depends(current_user)):
     return {"model": runtime.status(), "worker_online": time.time() - heartbeat < 15,
             "search": "hybrid" if settings.embedding_model else "keyword",
             "upload_limit_mb": settings.max_upload_mb, "storage_limit_mb": settings.user_storage_mb}
+
+
+@app.get('/api/ollama/models')
+def ollama_models(user=Depends(administrator)):
+    config=db.get_setting('ollama_config') or {'url':'http://127.0.0.1:11434'}
+    try:
+        import httpx
+        response=httpx.get(config['url'].rstrip('/')+'/api/tags',timeout=5);response.raise_for_status()
+        return {'url':config['url'],'models':response.json().get('models',[])}
+    except Exception as exc: raise HTTPException(502,'Could not connect to Ollama: '+str(exc)[:200])
+
+
+@app.post('/api/ollama/connect')
+def ollama_connect(body: OllamaConfig,user=Depends(administrator)):
+    try: runtime.connect_ollama(body.url,body.model)
+    except Exception as exc: raise HTTPException(502,str(exc)[:400])
+    db.set_setting('ollama_config',body.model_dump());return runtime.status()
+
+
+@app.post('/api/ollama/disconnect')
+def ollama_disconnect(user=Depends(administrator)):
+    runtime.unload();return {'ok':True}
 
 
 def installed_model_paths():

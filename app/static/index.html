@@ -103,12 +103,13 @@
  <label>Maximum response tokens<input id="model-tokens" type="number" min="64" max="2048" value="256" required></label></div>
  <label>Temperature<input id="model-temperature" type="number" min="0" max="1.5" step="0.1" value="0.3" required></label>
  <label>Chat format override<input id="model-format" placeholder="Leave empty to use GGUF metadata" maxlength="80"></label>
- <div class="row"><button class="primary" id="load-model" disabled>Load model</button><button type="button" id="unload-model">Unload</button></div></form>
- <div class="card"><span class="eyebrow">LOCAL INFERENCE</span><h2>One model. Your machine.</h2><p id="model-details">Checking model status…</p>
+ <div class="row"><button class="primary" id="load-model" disabled>Load selected model</button><button type="button" id="unload-model">Unload active model</button></div><p id="model-switch-status" class="muted" role="status"></p></form>
+ <div class="card"><span class="eyebrow">ACTIVE MODEL</span><h2>One model. Your machine.</h2><p id="model-details">Checking model status…</p>
  <p>Place your GGUF file in the configured models folder, then refresh. Models are never uploaded to a cloud service.</p>
  <p>Start with CPU mode: GPU layers <b>0</b>. GPU acceleration requires a compatible build of llama-cpp-python.</p>
  <p>Responses run one at a time through a bounded queue. Use Operations to pause admission and cancel requests before changing models.</p>
  <p>Model compatibility, memory use, and speed depend on your model and hardware.</p></div></div>
+ <div class="card"><h2>Offline voice transcription</h2><p>Chat models and transcription models use different formats. Chat uses <b>.gguf</b>; voice transcription uses a faster-whisper model directory, so it will not contain a .gguf file. Download one here once, then voice recordings are transcribed locally and sent through the normal chat conversation.</p><div id="transcription-models">Checking transcription models…</div><p class="muted">Tiny/Base use less memory; Small is the default balance. Large V3 needs substantially more memory. Install a chat GGUF above and one transcription model here to use both features together.</p></div>
  </section>
  <section id="view-wizard" class="view" hidden><div class="section-heading"><div><h1>Set up Nelsonict AI.</h1><p>Check this computer, load a model, and test your first conversation.</p></div><button id="wizard-refresh">Refresh checks</button></div><ol class="wizard-steps"><li>Check computer</li><li>Import & load GGUF</li><li>Test response</li><li>Knowledge (optional)</li></ol><div class="two-column"><div class="card"><h2>1 · Computer & dependencies</h2><div id="machine-report">Checking…</div><button id="apply-recommendations">Use suggested CPU settings</button></div><div class="card"><h2>2 · Choose your model</h2><p>Import a GGUF in Models, or copy it to the server's model folder. Hardware detection provides estimates; only a successful load confirms basic compatibility.</p><button id="wizard-models">Open model manager</button><h2>3 · Test a response</h2><button id="wizard-test">Run local model test</button><pre id="wizard-test-result" class="message-text"></pre><h2>4 · Knowledge (optional)</h2><p>Add documents for source-based answers, or use the chatbot with the model's general knowledge.</p><button id="wizard-knowledge">Open document library</button><button type="button" id="wizard-skip-knowledge">Start chatbot without knowledge</button><p>Documents can be added later from Knowledge.</p><button id="wizard-complete" class="primary">Finish setup</button></div></div></section>
  <section id="view-settings" class="view" hidden>
@@ -120,10 +121,11 @@
  <p>After restoring, update the data/model paths and allowed hostnames in .env, then use Models to review CPU, GPU, and context settings. GGUF and embedding model files must be copied separately.</p></details></div>
  </div>
  <div class="card" data-admin><h2>User accounts</h2><form id="user-form" class="user-form">
- <label>Username<input id="new-username" minlength="3" maxlength="64" required></label>
- <label>Initial password<input id="new-password" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label>
- <label>Role<select id="new-role"><option value="member">Member</option><option value="admin">Administrator</option></select></label><button class="primary">Create user</button>
+ <label>Username<input id="new-username" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.@-]+" required autocomplete="username"><small>3–64 letters, numbers, dots, underscores, @, or hyphens.</small></label>
+ <label>Initial password<input id="new-password" type="password" minlength="12" maxlength="128" required autocomplete="new-password"><small>At least 12 characters.</small></label>
+ <label>Role<select id="new-role"><option value="member">Member</option><option value="admin">Administrator</option></select></label><button class="primary" type="submit" id="create-user">Create user</button><p id="user-form-status" class="muted" role="status"></p>
  </form><div id="user-list"></div></div>
+ <div class="card" data-admin><h2>Connect to Ollama</h2><p>Use Ollama on this computer or another reachable machine. Pull a model on the Ollama host, for example <code>ollama pull llama3.2</code>.</p><form id="ollama-form" class="two-column"><label>Ollama URL<input id="ollama-url" value="http://127.0.0.1:11434" placeholder="http://192.168.1.20:11434" required></label><label>Model name<input id="ollama-model" placeholder="llama3.2" required></label><div class="row"><button class="primary" type="submit">Connect Ollama</button><button type="button" id="ollama-disconnect">Disconnect Ollama</button><button type="button" id="ollama-refresh">List models</button></div></form><div id="ollama-status" class="muted" role="status"></div><div id="ollama-model-list"></div></div>
  <p class="muted">Nelsonict AI 1.2 · Nelsonict Services Limited · GPL-3.0. Conversations stay private. Knowledge is private unless its owner shares it.</p>
  </section>
  <section id="view-quality" class="view" hidden>

@@ -36,6 +36,12 @@ Every load receives a fresh server-side check, including API requests and startu
 
 Applying a saved profile only fills the form; click **Load model** to activate it. Profiles cannot bypass the memory check. Normal startup attempts to reload the last model configuration only if the fresh resource check passes. Restoring a backup clears automatic loading and requires review on the target computer.
 
+### Ollama and voice models
+
+In **Settings & backup → Connect to Ollama**, enter a local or remote Ollama URL, list installed models, and connect one. On the Ollama host, use `ollama serve` and `ollama pull llama3.2`. Disconnect Ollama to return to GGUF inference. Restrict remote Ollama port 11434 to the trusted network.
+
+In **Models → Offline voice transcription**, download Tiny, Base, Small, Medium, or Large V3. These are faster-whisper directories, not GGUF files, and are stored under `models/transcription/`.
+
 ## Keep the queue manageable
 
 Open **Operations & website → Request queue** to see request type, account, state and position. Private chat, evaluation and anonymous public requests share a single model.

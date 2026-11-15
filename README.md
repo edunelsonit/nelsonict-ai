@@ -63,6 +63,8 @@ Version 1.2 was merged into main in [PR #1](https://github.com/edunelsonit/nelso
 - Opt-in answer feedback, repeatable evaluation question sets, human reviews and JSON exports.
 - Desktop launcher and Windows/Ubuntu installer build workflows.
 - Embeddable website assistant limited to explicitly approved public documents.
+- Optional offline voice input with local faster-whisper transcription; the named model is downloaded once and reused locally.
+- Optional Ollama connection to a local or remote Ollama server, with model listing and switching from the administrator dashboard.
 - Native installation, Docker Compose, Caddy/systemd examples, and automated tests.
 
 **PDF “training” means retrieval-augmented generation (RAG).** Uploading PDFs does not change GGUF model weights. Relevant passages are supplied to the model at question time. Fine-tuning, LoRA training, and model conversion are not included.
@@ -96,6 +98,8 @@ Version 1.2 was merged into main in [PR #1](https://github.com/edunelsonit/nelso
 | Optional OCR | Tesseract with the required language packs and `requirements-ocr.txt`. English OCR is included in Docker. |
 
 Internet access is needed to obtain dependencies and models. Normal chat and document processing can operate offline after installation. There is no required external AI API key. GPU acceleration is optional and depends on your installed inference build.
+
+Voice input requires the inference dependencies from `requirements-inference.txt`. On first use, the default `small` faster-whisper model is downloaded once. To remain strictly offline, download or copy a faster-whisper model directory first and set `NELSON_TRANSCRIPTION_MODEL` to that local directory. After transcription, voice input is submitted through the same conversation, retrieval, history, and response flow as typed chat.
 
 ## Quick start — Docker CPU
 
@@ -247,6 +251,7 @@ Copy `.env.example` to `.env` in the project directory. Restart both the app and
 | `NELSON_DATA_DIR` | `data` | Directory containing `nelsonict.sqlite3` and runtime files. |
 | `NELSON_MODELS_DIR` | `models` | Directory containing local GGUF files. |
 | `NELSON_EMBEDDING_MODEL` | blank | Local Sentence Transformers model directory; never a runtime download URL. |
+| `NELSON_TRANSCRIPTION_MODEL` | `small` | faster-whisper model name or local model directory for offline voice input. |
 | `NELSON_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated permitted request hostnames/IP addresses, without schemes or ports. |
 | `NELSON_COOKIE_SECURE` | `false` | Set `true` when clients access the application through HTTPS. |
 | `NELSON_SESSION_HOURS` | `24` | Session lifetime in hours. |
@@ -292,6 +297,49 @@ Back up and stop the old API/worker, pull this release, install the updated requ
 See [the 1.2 upgrade guide](docs/UPGRADE-1.2.md) for current migration and feature instructions; [the 1.1 guide](docs/UPGRADE-1.1.md) retains the earlier options 1–5 notes.
 
 ## GGUF models and hardware
+
+### Model links
+
+Nelsonict AI does not bundle model weights. Download models from their official
+publisher pages, review each licence, and keep the files on the server that
+runs Nelsonict AI.
+
+| Use | Model links | Notes |
+|---|---|---|
+| Chat / document answers | [Qwen GGUF models](https://huggingface.co/Qwen), [Mistral GGUF models](https://huggingface.co/models?search=mistral%20gguf), [Llama GGUF models](https://huggingface.co/models?search=llama%20gguf) | Choose an instruction-tuned `.gguf` quantisation that fits the machine. The Models dashboard checks memory before loading. |
+| Voice transcription — Tiny | [faster-whisper-tiny](https://huggingface.co/Systran/faster-whisper-tiny) | Fastest and lowest memory; lowest accuracy. |
+| Voice transcription — Base | [faster-whisper-base](https://huggingface.co/Systran/faster-whisper-base) | Good lightweight starting point. |
+| Voice transcription — Small | [faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | Default accuracy/speed balance. |
+| Voice transcription — Medium | [faster-whisper-medium](https://huggingface.co/Systran/faster-whisper-medium) | Better accuracy with higher CPU/RAM use. |
+| Voice transcription — Large V3 | [faster-whisper-large-v3](https://huggingface.co/Systran/faster-whisper-large-v3) | Highest listed accuracy; requires substantially more resources. |
+| Optional semantic search | [Sentence Transformers models](https://huggingface.co/models?library=sentence-transformers) | Download a local model directory and set `NELSON_EMBEDDING_MODEL`. |
+
+Administrators can download the five approved faster-whisper models from
+**Models → Offline voice transcription**. The dashboard saves them under
+`models/transcription/`; after installation, the default `small` model is used
+automatically. The existing GGUF downloader remains available for chat models.
+
+### Installing both chat and transcription models
+
+These are two separate models with two separate runtimes:
+
+1. **Chat model:** open **Models → Download a GGUF model**, choose a publisher
+   repository such as a Qwen or Mistral GGUF repository, let the dashboard
+   choose a file that fits the available memory, then load the `.gguf` file.
+2. **Transcription model:** in the same Models screen, open **Offline voice
+   transcription** and click **Download** beside Tiny, Base, Small, Medium, or
+   Large V3. This downloads the model's directory files under
+   `models/transcription/<name>/`; a `.gguf` file is not expected there.
+3. Keep both installed. The chat runtime loads the selected `.gguf` model and
+   the voice runtime loads the selected faster-whisper directory independently.
+4. If the machine has no internet access, download the transcription model on
+   another machine from its [official faster-whisper repository](https://huggingface.co/Systran), copy the complete directory to
+   `models/transcription/<name>/`, and restart the application. Set
+   `NELSON_TRANSCRIPTION_MODEL` to a different local directory when needed.
+
+The transcription model is not selected in the GGUF picker and must not be
+renamed to `.gguf`. Renaming or converting it does not make it compatible with
+faster-whisper.
 
 The operator supplies model files. Choose a model supported by the installed inference version and check its own licence and chat-template requirements.
 
@@ -477,6 +525,7 @@ Then start:
 
 ~~~bash
 python -m app.cli run --host 0.0.0.0 --port 8000
+~~~
 
 When the server listens on `0.0.0.0`, Nelsonict AI automatically adds the
 server's detected LAN address and hostname to its trusted-host list. If your
@@ -484,7 +533,6 @@ network uses a fixed address or the address cannot be detected, add it to
 `NELSON_ALLOWED_HOSTS` and restart. Allow TCP port 8000 through the computer's
 firewall only on the trusted private network; do not expose this development
 HTTP listener directly to the public internet.
-~~~
 
 For Docker, also set `NELSON_BIND_ADDRESS=0.0.0.0`, then recreate the services. Browse to `http://192.168.1.50:8000` from an authorised device; replace the example IP with your server's address and configure its firewall accordingly. Plain HTTP does not encrypt credentials or document traffic; use HTTPS for networks where that is required.
 

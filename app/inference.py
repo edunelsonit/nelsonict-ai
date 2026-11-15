@@ -2,6 +2,8 @@
 import threading
 import time
 import re
+import json
+import httpx
 from pathlib import Path
 from .config import settings
 from .model_resources import assess_model
@@ -44,7 +46,7 @@ class ModelRuntime:
                 raise ValueError(assessment["reason"])
             from llama_cpp import Llama
             if self.model:
-                self.model.close()
+                if hasattr(self.model, "close"): self.model.close()
                 self.model = None
                 self.config = None
             self.model = Llama(model_path=str(path), n_ctx=config["context"],
@@ -62,7 +64,7 @@ class ModelRuntime:
         if not self.gate.acquire(blocking=False):
             raise RuntimeError("Model is busy. Stop generation first.")
         try:
-            if self.model:
+            if self.model and hasattr(self.model, "close"):
                 self.model.close()
             self.model = None
             self.config = None
@@ -79,6 +81,21 @@ class ModelRuntime:
         self.active[conversation_id] = (user_id, event)
         return event
 
+    def connect_ollama(self, url, model):
+        if not self.gate.acquire(blocking=False): raise RuntimeError("Another response or model operation is running.")
+        try:
+            base=url.rstrip('/')
+            with httpx.Client(base_url=base,timeout=10) as client:
+                response=client.get('/api/tags'); response.raise_for_status()
+                names={item.get('name') for item in response.json().get('models',[])}
+            if model not in names and not any(name and name.split(':')[0]==model.split(':')[0] for name in names):
+                raise ValueError("Ollama model is not installed on that server. Pull it with: ollama pull "+model)
+            self.model={'ollama':base};self.config={'provider':'ollama','url':base,'model':model,'context':8192,'max_tokens':1024}
+            self.error=None
+        except Exception as exc:
+            self.error=str(exc)[:400];raise
+        finally: self.gate.release()
+
     def release(self, conversation_id):
         self.active.pop(conversation_id, None)
         self.gate.release()
@@ -93,7 +110,7 @@ class ModelRuntime:
     def fit(self, instructions, question, history, sources):
         budget = self.config["context"] - self.config["max_tokens"] - 384
         def tokens(text):
-            return len(self.model.tokenize(text.encode("utf-8")))
+            return max(1,len(text)//4) if self.config.get('provider')=='ollama' else len(self.model.tokenize(text.encode("utf-8")))
         system = instructions
         selected = []
         used = tokens(system) + tokens(question) + 32
@@ -152,6 +169,16 @@ class ModelRuntime:
 
     def stream(self, messages, stop):
         started = time.monotonic()
+        if self.config.get('provider')=='ollama':
+            with httpx.Client(base_url=self.config['url'],timeout=None) as client:
+                with client.stream('POST','/api/chat',json={'model':self.config['model'],'messages':messages,'stream':True,'options':{'num_predict':self.config['max_tokens']}},timeout=300) as response:
+                    response.raise_for_status()
+                    for line in response.iter_lines():
+                        if stop.is_set() or time.monotonic()-started>300: break
+                        if line:
+                            item=json.loads(line); text=item.get('message',{}).get('content','')
+                            if text: yield text
+            return
         events = self.model.create_chat_completion(
             messages=self._chat_messages(messages), stream=True, max_tokens=self.config["max_tokens"],
             temperature=self.config["temperature"])

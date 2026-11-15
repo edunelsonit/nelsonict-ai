@@ -1,5 +1,17 @@
 'use strict';
 let downloadRefreshing=false, lastDownloadStates=new Map();
+async function refreshTranscriptionModels(){
+  const box=$('transcription-models'); if(!box||!state.user||state.user.role!=='admin')return;
+  const result=await api('/transcription/models'); box.replaceChildren();
+  result.models.forEach(model=>{
+    const row=node('div',undefined,'row'); row.append(node('span',model.label+' ('+model.name+') · '+model.size));
+    const action=button(model.installed?'Installed':'Download',async()=>{
+      action.disabled=true; action.textContent='Downloading…';
+      await api('/transcription/models/'+encodeURIComponent(model.name)+'/download',{method:'POST'});
+      notify(model.label+' transcription model installed.'); await refreshTranscriptionModels();
+    }); action.disabled=model.installed; row.append(action); box.append(row);
+  });
+}
 on('download-source','change',()=>{
   const hf=$('download-source').value==='huggingface';
   $('download-hf-fields').hidden=!hf;$('download-url-label').hidden=hf;$('download-url').required=!hf;
@@ -52,6 +64,6 @@ async function refreshDownloads(){
     if(completed)await refreshModels();
   }finally{downloadRefreshing=false;}
 }
-document.querySelector('[data-view="models"]').addEventListener('click',()=>refreshDownloads().catch(e=>notify(e.message)));
-on('refresh-models','click',refreshDownloads);
+document.querySelector('[data-view="models"]').addEventListener('click',()=>Promise.all([refreshDownloads(),refreshTranscriptionModels()]).catch(e=>notify(e.message)));
+on('refresh-models','click',()=>Promise.all([refreshDownloads(),refreshTranscriptionModels()]));
 setInterval(()=>{if(state.user && !$('view-models').hidden)refreshDownloads().catch(()=>{});},2000);
