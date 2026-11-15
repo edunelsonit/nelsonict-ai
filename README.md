@@ -258,21 +258,21 @@ Copy `.env.example` to `.env` in the project directory. Restart both the app and
 | `NELSON_OCR_LANGUAGE` | `eng` | Installed Tesseract language code(s). |
 | `NELSON_MAX_MODEL_MB` | `20480` | Maximum GGUF browser import size. |
 | `NELSON_MAX_SUMMARY_CHUNKS` | `256` | Maximum passages for a complete summary or comparison. |
-| `NELSON_BIND_ADDRESS` | `127.0.0.1` | Compose host-side listening address; not a native CLI bind setting. |
+| `NELSON_BIND_ADDRESS` | `0.0.0.0` | Compose host-side listening address; use `127.0.0.1` for this-computer-only access. |
 | `NELSON_PORT` | `8000` | Compose published host port; not a native CLI port setting. |
 | `WITH_SEMANTIC` | `false` | Optional Compose build argument; add to `.env` to include semantic dependencies. |
 | `NELSON_QUEUE_LIMIT` | `32` | Maximum total admitted model requests. |
 | `NELSON_QUEUE_PER_USER` | `2` | Maximum requests per account; anonymous public requests share slot 0. |
 | `NELSON_QUEUE_TIMEOUT` | `600` | Maximum queue waiting time in seconds. |
 | `NELSON_MAX_BACKUP_MB` | `2048` | Maximum guided-restore archive upload in MiB. |
-| `NELSON_BIND_HOST` | `127.0.0.1` | Default native managed-launch address. |
+| `NELSON_BIND_HOST` | `0.0.0.0` | Default native managed-launch address; allows devices on the same LAN/Wi-Fi. |
 | `NELSON_BIND_PORT` | `8000` | Default native managed-launch port. |
 
 Size settings labelled MB are implemented using 1,024 × 1,024 bytes. Original-file quotas do not cap the complete database size: extracted text, vectors, conversations, and SQLite overhead consume additional storage.
 
 Compose explicitly sets the container data and model directories to `/app/data` and `/app/models`. The database uses the `nelson_data` named volume, models use `./models`, and embeddings use the read-only `./embeddings` mount. Setting a different host `NELSON_DATA_DIR` does not relocate that named volume; change the Compose volume configuration when relocating Docker data.
 
-For native installation, choose the listening address with `python -m app.cli run --host 127.0.0.1 --port 8000`. Relative paths are resolved from the working directory, so start commands from the project root.
+For native installation, choose the listening address with `python -m app.cli run --host 0.0.0.0 --port 8000`. Open the computer's Wi-Fi/LAN address, such as `http://192.168.1.20:8000`, from another device. Use `--host 127.0.0.1` for this-computer-only access. Relative paths are resolved from the working directory, so start commands from the project root.
 
 ### Model settings
 
@@ -477,6 +477,13 @@ Then start:
 
 ~~~bash
 python -m app.cli run --host 0.0.0.0 --port 8000
+
+When the server listens on `0.0.0.0`, Nelsonict AI automatically adds the
+server's detected LAN address and hostname to its trusted-host list. If your
+network uses a fixed address or the address cannot be detected, add it to
+`NELSON_ALLOWED_HOSTS` and restart. Allow TCP port 8000 through the computer's
+firewall only on the trusted private network; do not expose this development
+HTTP listener directly to the public internet.
 ~~~
 
 For Docker, also set `NELSON_BIND_ADDRESS=0.0.0.0`, then recreate the services. Browse to `http://192.168.1.50:8000` from an authorised device; replace the example IP with your server's address and configure its firewall accordingly. Plain HTTP does not encrypt credentials or document traffic; use HTTPS for networks where that is required.

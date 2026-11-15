@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     models_dir: Path = Path("models")
     embedding_model: str = ""
+    transcription_model: str = "small"
     cookie_secure: bool = False
     allowed_hosts: str = "localhost,127.0.0.1,testserver"
     session_hours: int = 24
@@ -23,7 +24,9 @@ class Settings(BaseSettings):
     queue_per_user: int = Field(default=2, ge=1, le=32)
     queue_timeout: int = Field(default=600, ge=1, le=3600)
     max_backup_mb: int = Field(default=2048, ge=1, le=2048)
-    bind_host: str = "127.0.0.1"
+    # Listen on the local network by default so phones and other Wi-Fi devices
+    # can open the workspace. TrustedHostMiddleware still limits valid hosts.
+    bind_host: str = "0.0.0.0"
     bind_port: int = 8000
     launch_root: Path | None = None
 

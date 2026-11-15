@@ -48,7 +48,7 @@ class MigrationSettings(BaseModel):
     embedding_model: str = Field(default='', max_length=1000)
     allowed_hosts: str = Field(min_length=1, max_length=500)
     cookie_secure: bool = False
-    bind_host: str = '127.0.0.1'
+    bind_host: str = '0.0.0.0'
     bind_port: int = Field(default=8000, ge=1024, le=65535)
     threads: int = Field(default=4, ge=1, le=128)
     context: int = Field(default=4096, ge=1024, le=32768)

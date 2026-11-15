@@ -21,7 +21,7 @@ function errorText(data) {
 }
 async function api(path, options={}) {
   const headers = {"X-Nelson-Client":"web", "X-CSRF-Token":state.csrf, ...options.headers};
-  if (options.body && typeof options.body === "object" && !(options.body instanceof Blob)) {
+  if (options.body && typeof options.body === "object" && !(options.body instanceof Blob) && !(options.body instanceof FormData)) {
     options.body = JSON.stringify(options.body);
     headers["Content-Type"] = "application/json";
   }
@@ -140,9 +140,41 @@ if (SpeechRecognition) {
     } catch (error) { notify("Could not start voice input: " + error.message); }
   });
 } else {
-  speechButton.disabled = true;
-  speechButton.setAttribute("aria-label", "Voice input is not supported by this browser");
-  speechButton.title = "Voice input is not supported by this browser.";
+  // Browser SpeechRecognition is frequently cloud-backed. When it is absent,
+  // record locally and use the server's on-device Whisper runtime instead.
+  let recorder = null, chunks = [], recording = false, prefix = "";
+  const startLocalRecording = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      throw new Error("This browser cannot record audio. Use a recent browser or type your question.");
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+    const type = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/ogg";
+    recorder = new MediaRecorder(stream, {mimeType: type}); chunks = []; prefix = $("question").value.trimEnd();
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    recorder.onstop = async () => {
+      stream.getTracks().forEach(track => track.stop());
+      try {
+        setChatStatus("Transcribing locally…");
+        const form = new FormData();
+        form.append("audio", new Blob(chunks, {type}), "voice.webm");
+        form.append("language", normalizeSpeechLanguage(speechSelect?.value || navigator.language || "en-US").split("-")[0]);
+        const result = await api("/transcribe", {method: "POST", body: form});
+        $("question").value = [prefix, result.text].filter(Boolean).join(" ").slice(0, 12000);
+        setChatStatus(result.text ? "Offline voice input added. Review the text before sending." : "No speech detected. Try again.", 5000);
+      } catch (error) { setChatStatus(""); notify(error.message); }
+      speechButton.textContent = "🎙"; speechButton.setAttribute("aria-label", "Start offline voice input");
+      speechButton.title = "Record audio and transcribe locally on this computer."; recording = false;
+    };
+    recorder.start(); recording = true; speechButton.textContent = "■";
+    speechButton.setAttribute("aria-label", "Stop offline voice input"); speechButton.title = "Stop recording";
+    setChatStatus("Recording locally. Press the microphone button to stop.");
+  };
+  speechButton.setAttribute("aria-label", "Start offline voice input");
+  speechButton.title = "Record audio and transcribe locally on this computer.";
+  on("speech-input", "click", () => {
+    if (recording) recorder.stop();
+    else if (!state.busy) startLocalRecording();
+  });
 }
 
 function showView(view) {

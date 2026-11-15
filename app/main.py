@@ -8,10 +8,11 @@ import sqlite3
 import tempfile
 import threading
 import time
+import socket
 from contextlib import asynccontextmanager
 from pathlib import Path
 import portalocker
-from fastapi import FastAPI, Depends, HTTPException, Query, Request, Response
+from fastapi import FastAPI, Depends, HTTPException, Query, Request, Response, UploadFile, File, Form
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
@@ -30,6 +31,7 @@ from .formats import validate, FORMATS
 from .schemas import Share, Profile
 from .schemas import Credentials, Setup, NewUser, Password, Recovery, Name, Assistant, Conversation, Chat, ModelConfig
 from .security import current_user, administrator, owned, owned_document, rate_limit, token_hash, hasher, verify
+from .transcription import transcription_runtime
 
 log = logging.getLogger("nelsonict")
 STATIC = Path(__file__).parent / "static"
@@ -97,7 +99,48 @@ from .operations import router as queue_router
 from .public_widget import router as public_router
 for router in (migration_router, quality_router, queue_router, public_router):
     app.include_router(router)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts.split(","))
+def trusted_hosts():
+    hosts = {item.strip() for item in settings.allowed_hosts.split(",") if item.strip()}
+    if settings.bind_host in ("0.0.0.0", "::"):
+        hosts.update({socket.gethostname(), socket.getfqdn()})
+        try:
+            probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            probe.connect(("192.0.2.1", 1))
+            hosts.add(probe.getsockname()[0])
+            probe.close()
+        except OSError:
+            pass
+    return sorted(hosts)
+
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=trusted_hosts())
+
+
+@app.post("/api/transcribe")
+async def transcribe_audio(audio: UploadFile = File(...), language: str | None = Form(None), user=Depends(current_user)):
+    """Transcribe a short recording locally; audio is never sent to a provider."""
+    content_type = (audio.content_type or "").split(";", 1)[0].lower()
+    allowed = {"audio/webm", "audio/ogg", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp4"}
+    if content_type not in allowed:
+        raise HTTPException(415, "Use a WebM, Ogg, WAV, MP4, or MP3 recording.")
+    data = await audio.read()
+    if not data or len(data) > 25 * 1024 * 1024:
+        raise HTTPException(413, "Recording must be between 1 byte and 25 MB.")
+    suffix = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/x-wav": ".wav",
+              "audio/mpeg": ".mp3", "audio/mp4": ".mp4"}[content_type]
+    import tempfile
+    path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as handle:
+            handle.write(data)
+            path = Path(handle.name)
+        try:
+            return transcription_runtime.transcribe(path, language)
+        except RuntimeError as exc:
+            raise HTTPException(503, str(exc)) from exc
+    finally:
+        if path:
+            path.unlink(missing_ok=True)
 
 
 @app.middleware("http")

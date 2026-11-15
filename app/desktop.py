@@ -7,6 +7,7 @@ import sys
 import threading
 import urllib.request
 import webbrowser
+import socket
 
 
 def configure():
@@ -59,7 +60,10 @@ def main():
         path=launch_root/'runtime-settings.json'
         values=json.loads(path.read_text()) if path.exists() else {}
         host=values.get('bind_host',settings.bind_host)
-        if host in ('0.0.0.0','::'):host='127.0.0.1'
+        if host in ('0.0.0.0','::'):
+            try:
+                probe=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);probe.connect(('192.0.2.1',1));host=probe.getsockname()[0];probe.close()
+            except OSError: host='127.0.0.1'
         if ':' in host and not host.startswith('['):host='['+host+']'
         return 'http://'+host+':'+str(values.get('bind_port',settings.bind_port))
     def alive():
