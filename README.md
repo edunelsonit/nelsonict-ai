@@ -253,7 +253,8 @@ Copy `.env.example` to `.env` in the project directory. Restart both the app and
 | `NELSON_DATA_DIR` | `data` | Directory containing `nelsonict.sqlite3` and runtime files. |
 | `NELSON_MODELS_DIR` | `models` | Directory containing local GGUF files. |
 | `NELSON_EMBEDDING_MODEL` | blank | Local Sentence Transformers model directory; never a runtime download URL. |
-| `NELSON_TRANSCRIPTION_MODEL` | `small` | faster-whisper model name or local model directory for offline voice input. |
+| `NELSON_TRANSCRIPTION_MODEL` | `tiny` | faster-whisper model name or local model directory for offline voice input. |
+| `NELSON_TRANSCRIPTION_CPU_THREADS` | `1` | CPU threads for transcription; raise on stronger machines. |
 | `NELSON_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated permitted request hostnames/IP addresses, without schemes or ports. |
 | `NELSON_COOKIE_SECURE` | `false` | Set `true` when clients access the application through HTTPS. |
 | `NELSON_SESSION_HOURS` | `24` | Session lifetime in hours. |
@@ -311,15 +312,16 @@ runs Nelsonict AI.
 | Chat / document answers | [Qwen GGUF models](https://huggingface.co/Qwen), [Mistral GGUF models](https://huggingface.co/models?search=mistral%20gguf), [Llama GGUF models](https://huggingface.co/models?search=llama%20gguf) | Choose an instruction-tuned `.gguf` quantisation that fits the machine. The Models dashboard checks memory before loading. |
 | Voice transcription — Tiny | [faster-whisper-tiny](https://huggingface.co/Systran/faster-whisper-tiny) | Fastest and lowest memory; lowest accuracy. |
 | Voice transcription — Base | [faster-whisper-base](https://huggingface.co/Systran/faster-whisper-base) | Good lightweight starting point. |
-| Voice transcription — Small | [faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | Default accuracy/speed balance. |
-| Voice transcription — Medium | [faster-whisper-medium](https://huggingface.co/Systran/faster-whisper-medium) | Better accuracy with higher CPU/RAM use. |
+| Voice transcription — Small | [faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | Higher accuracy with more CPU/RAM use. |
+| Voice transcription — Medium | [faster-whisper-medium](https://huggingface.co/Systran/faster-whisper-medium) | Better accuracy with substantially higher CPU/RAM use. |
 | Voice transcription — Large V3 | [faster-whisper-large-v3](https://huggingface.co/Systran/faster-whisper-large-v3) | Highest listed accuracy; requires substantially more resources. |
 | Optional semantic search | [Sentence Transformers models](https://huggingface.co/models?library=sentence-transformers) | Download a local model directory and set `NELSON_EMBEDDING_MODEL`. |
 
 Administrators can download the five approved faster-whisper models from
 **Models → Offline voice transcription**. The dashboard saves them under
-`models/transcription/`; after installation, the default `small` model is used
-automatically. The existing GGUF downloader remains available for chat models.
+`models/transcription/`; after installation, the default `tiny` model is used
+automatically with one CPU thread. The existing GGUF downloader remains available
+for chat models.
 
 ### Installing both chat and transcription models
 

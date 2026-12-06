@@ -99,4 +99,4 @@ All private mutation endpoints retain session, client-header and CSRF protection
 | Question set | `GET/POST /api/evaluation/questions`, `PUT/DELETE /api/evaluation/questions/{id}` |
 | Evaluations | `GET/POST /api/evaluation/runs`, `GET /api/evaluation/runs/{id}`, `POST /api/evaluation/runs/{id}/cancel`, `POST /api/evaluation/runs/{id}/review` |
 | Public administration | `GET/POST /api/public-sites`, `PUT/DELETE /api/public-sites/{id}` |
-| Anonymous widget | `GET /widget/{id}`, `POST /api/public/{id}/chat`, `POST /api/public/{id}/cancel/{token}` |
+| Anonymous widget/share link | `GET /widget/{id}`, `GET /share/{share_token}`, `POST /api/public/{id}/chat`, `POST /api/public/share/{share_token}/chat`, matching cancel routes |

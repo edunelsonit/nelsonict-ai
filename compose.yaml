@@ -13,7 +13,8 @@ services:
     environment:
       NELSON_DATA_DIR: /app/data
       NELSON_MODELS_DIR: /app/models
-      NELSON_TRANSCRIPTION_MODEL: ${NELSON_TRANSCRIPTION_MODEL:-small}
+      NELSON_TRANSCRIPTION_MODEL: ${NELSON_TRANSCRIPTION_MODEL:-tiny}
+      NELSON_TRANSCRIPTION_CPU_THREADS: ${NELSON_TRANSCRIPTION_CPU_THREADS:-1}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -30,7 +31,8 @@ services:
     environment:
       NELSON_DATA_DIR: /app/data
       NELSON_MODELS_DIR: /app/models
-      NELSON_TRANSCRIPTION_MODEL: ${NELSON_TRANSCRIPTION_MODEL:-small}
+      NELSON_TRANSCRIPTION_MODEL: ${NELSON_TRANSCRIPTION_MODEL:-tiny}
+      NELSON_TRANSCRIPTION_CPU_THREADS: ${NELSON_TRANSCRIPTION_CPU_THREADS:-1}
     command: ["python","-m","app.worker"]
     volumes:
       - nelson_data:/app/data

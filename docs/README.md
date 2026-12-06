@@ -25,7 +25,7 @@ Documentation for the version 1.2 implementation. Start with the guide for your 
 
 **Moving computers:** install on the target → create its initial administrator → upload a trusted backup through guided restore → review target settings → activate on restart → sign in with a restored account → load/test the target model.
 
-**Website integration:** deploy the AI server over HTTPS → create a separate public collection → upload and review public documents → explicitly approve selected ready files → enable publication → add the generated iframe to the website.
+**Public chatbot:** deploy the AI server over HTTPS → create a separate public collection → upload and review public documents → explicitly approve selected ready files → enable publication → copy the generated share link for users or iframe for a website.
 
 ## Version and verification status
 

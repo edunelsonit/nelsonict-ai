@@ -136,9 +136,9 @@ An evaluation question contains `kb_id`, `question` and `expected`. A new run co
 
 ## Anonymous public API
 
-`GET /widget/{site_id}` serves the iframe interface for an enabled public assistant. `POST /api/public/{site_id}/chat` accepts `{"question": "What training is available?"}` with at most 2,000 characters.
+`GET /widget/{site_id}` serves the iframe interface for an enabled public assistant. When an administrator enables publication, the administration response also provides a non-guessable `share_url` at `/share/{share_token}` for direct sharing. `POST /api/public/{site_id}/chat` and `POST /api/public/share/{share_token}/chat` accept `{"question": "What training is available?"}` with at most 2,000 characters.
 
-The stream begins with a `request` event containing an opaque cancellation token. Cancel through `POST /api/public/{site_id}/cancel/{token}`. Do not expose that token to unrelated visitors. Public source objects contain approved names, locations and excerpts; they do not provide private document download endpoints. Public requests do not create saved conversations.
+The stream begins with a `request` event containing an opaque cancellation token. Cancel through the matching numeric or share-token endpoint (`POST /api/public/{site_id}/cancel/{token}` or `/api/public/share/{share_token}/cancel/{token}`). Do not expose that request token to unrelated visitors. Public source objects contain approved names, locations and excerpts; they do not provide private document download endpoints. Public requests do not create saved conversations.
 
 A public endpoint is anonymous and may be called directly. Its HTTPS origin list controls framing, not authentication. The default public admission limit is shared across sites, with a separate site/IP rate limit. See [website integration](WEBSITE.md).
 

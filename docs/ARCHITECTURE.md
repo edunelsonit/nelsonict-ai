@@ -76,7 +76,7 @@ A GUI restore creates `restores/<id>/data` under the original bootstrap data dir
 
 A public assistant creates a separate collection. The owner approves individual ready document IDs and original-file checksums; no private collection is used as a retrieval fallback. Public retrieval passes only those approved IDs to the normal scoped search.
 
-The widget is an iframe served by the AI host and calls same-origin anonymous endpoints with cookies omitted. Its response permits framing only by configured HTTPS origins. The private workspace retains framing protection. Browser embedding restrictions do not authenticate a public API: approved information must be suitable for anyone to read.
+The widget is served by the AI host and calls same-origin anonymous endpoints with cookies omitted. It is available through a numeric embed route and, when publication is enabled, a random share-token route intended for direct user sharing. Its response permits framing only by configured HTTPS origins. The private workspace retains framing protection. Browser embedding restrictions and share tokens do not make public information confidential: approved information must be suitable for anyone who obtains the link.
 
 Public answers and questions are not stored as conversation history. Temporary execution data exists in memory and rate-limit metadata in SQLite. Publication changes cancel outstanding site requests cooperatively. Restore disables public publication pending review.
 

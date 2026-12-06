@@ -15,13 +15,23 @@ The main website can stay on shared hosting; the AI server still needs long-runn
 3. Open its newly created **Public · …** knowledge collection. This is separate from existing private collections.
 4. Upload only material intended for public use: approved service descriptions, opening hours, training details, policies or contact information. Wait for Ready.
 5. Return to the public assistant, select ready documents, acknowledge that their contents and excerpts will be anonymously public, and enable the assistant.
-6. Save publication and copy the generated iframe code.
+6. Save publication. Copy the generated **share link** to send the chatbot directly to users, or copy the iframe code to embed it in your website.
 
 New uploads are not automatically approved. The approval list ties document IDs to original-file checksums; a changed or non-ready document is excluded until the owner reviews publication again. Changes to publication cancel that site's outstanding queued/running requests cooperatively. Restoring a backup disables public assistants until explicit review and re-enablement.
 
 ## Add the widget to the website
 
 Paste the generated snippet into a custom HTML block, template or page on the main website. Example only—replace both host and ID with your actual values:
+
+Direct share URL example:
+
+```text
+https://ai.nelsonict.com.ng/share/<share-token>
+```
+
+The token is random and is not derived from the assistant's numeric database ID. Disabling publication immediately invalidates the link. Treat it as public access: anyone who has the link can ask questions against the approved documents.
+
+Embed code example:
 
 ```html
 <iframe

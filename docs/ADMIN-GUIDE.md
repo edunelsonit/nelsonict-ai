@@ -94,6 +94,8 @@ Review opt-in answer reports in **Quality & evaluation**. Use a representative p
 
 Publish website information only through a separate public assistant collection and explicit ready-document approval. New uploads are not automatically published. Review service descriptions, contact details and other public facts before approval. The origin allowlist restricts browser embedding; it does not make a public endpoint private. See [website integration](WEBSITE.md).
 
+When publication is enabled, the public-assistant panel generates a random share link. Share that link with users who should access the chatbot directly, or use the iframe snippet for a website. Disabling publication invalidates the link; regenerate/share links are not passwords and should only expose intentionally public information.
+
 ## Routine operational checks
 
 | Check | Why it matters |
