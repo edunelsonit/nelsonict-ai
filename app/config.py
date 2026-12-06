@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     models_dir: Path = Path("models")
     embedding_model: str = ""
-    transcription_model: str = "small"
+    transcription_model: str = "tiny"
     # Keep voice transcription usable on small VPS/laptops; increase explicitly
     # with NELSON_TRANSCRIPTION_CPU_THREADS when more CPU is available.
     transcription_cpu_threads: int = Field(default=1, ge=1, le=16)
