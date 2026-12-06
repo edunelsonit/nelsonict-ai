@@ -103,6 +103,8 @@ The Docker image includes the Ollama client and faster-whisper runtime, but not 
 
 Voice input requires the inference dependencies from `requirements-inference.txt` and a locally installed faster-whisper model. The default `tiny` model uses one CPU thread with low-latency decoding. Install the model while online or copy its complete directory to the server before disconnecting it. Voice recording uses local MediaRecorder and never browser cloud speech recognition; audio is sent only to the local server and then through the normal chat flow. Set `NELSON_TRANSCRIPTION_MODEL=small` or `NELSON_TRANSCRIPTION_CPU_THREADS` explicitly on stronger machines.
 
+For compatibility on older CPUs, model auto-loading is disabled by default. Open **Models**, run the resource check, and load a GGUF that the machine supports. Set `NELSON_AUTO_LOAD_MODEL=true` only after verifying that the saved model works on that CPU.
+
 ## Quick start — Docker CPU
 
 Install Docker Engine/Desktop with Compose, then:

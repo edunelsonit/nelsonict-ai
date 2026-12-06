@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     # Keep voice transcription usable on small VPS/laptops; increase explicitly
     # with NELSON_TRANSCRIPTION_CPU_THREADS when more CPU is available.
     transcription_cpu_threads: int = Field(default=1, ge=1, le=16)
+    # Avoid native model crashes preventing the web UI from launching. Admins
+    # can load a compatible GGUF from Models after checking system resources.
+    auto_load_model: bool = False
     cookie_secure: bool = False
     allowed_hosts: str = "localhost,127.0.0.1,testserver"
     session_hours: int = 24

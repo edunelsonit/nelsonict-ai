@@ -5,6 +5,7 @@ import signal
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 from . import db
 from .config import settings
@@ -73,6 +74,15 @@ def main():
         stop_file.unlink(missing_ok=True)
         os.environ["NELSON_MANAGED_LAUNCH"] = "1"
         processes = []
+        log_handles = []
+        log_path = root / "startup.log"
+
+        def write_log(message):
+            try:
+                with log_path.open("a", encoding="utf-8") as handle:
+                    handle.write(time.strftime("[%Y-%m-%d %H:%M:%S] ") + message + "\n")
+            except OSError:
+                pass
 
         def stop_children():
             import psutil
@@ -117,12 +127,21 @@ def main():
                 else:
                     worker = [sys.executable, "-m", "app.worker"]
                     api = [sys.executable, "-m", "uvicorn", "app.main:app", "--host", host, "--port", str(port), "--workers", "1"]
-                processes.append(subprocess.Popen(worker))
-                processes.append(subprocess.Popen(api))
+                write_log("Starting worker: " + " ".join(worker))
+                worker_log = log_path.open("a", encoding="utf-8")
+                log_handles.append(worker_log)
+                processes.append(subprocess.Popen(worker, stdout=worker_log, stderr=subprocess.STDOUT,
+                                                  text=True, bufsize=1))
+                write_log("Starting API: " + " ".join(api))
+                api_log = log_path.open("a", encoding="utf-8")
+                log_handles.append(api_log)
+                processes.append(subprocess.Popen(api, stdout=api_log, stderr=subprocess.STDOUT,
+                                                  text=True, bufsize=1))
                 display_host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
                 if ":" in display_host and not display_host.startswith("["):
                     display_host = "[" + display_host + "]"
                 print(f"Nelsonict AI: http://{display_host}:{port}", flush=True)
+                write_log(f"Supervisor started worker pid={processes[-2].pid}, api pid={processes[-1].pid}")
                 while all(p.poll() is None for p in processes):
                     if stop_file.exists():
                         stop_file.unlink(missing_ok=True)
@@ -134,11 +153,20 @@ def main():
                 if not restarting:
                     failed = [p for p in processes if p.returncode not in (None, 0)]
                     if failed:
-                        print("Nelsonict AI stopped because a service exited unexpectedly. Check the service output above.", file=sys.stderr, flush=True)
+                        details = ", ".join(f"pid={p.pid} exit={p.returncode}" for p in failed)
+                        write_log("Service exited unexpectedly: " + details)
+                        print(f"Nelsonict AI stopped because a service exited unexpectedly ({details}). See {log_path}.", file=sys.stderr, flush=True)
+                for process in processes:
+                    write_log(f"Service pid={process.pid} exit={process.returncode}")
                 stop_children()
                 if not restarting:
                     break
+        except Exception:
+            write_log("Supervisor exception:\n" + traceback.format_exc())
+            raise
         finally:
+            for handle in log_handles:
+                handle.close()
             stop_children()
 
 

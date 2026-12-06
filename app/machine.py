@@ -91,13 +91,13 @@ def system_report():
                     [('inference','llama_cpp'),('PDF','pypdf'),('Word','docx'),('Excel','openpyxl'),
                      ('semantic','sentence_transformers'),('PDF preview/OCR renderer','pypdfium2')]}
     dependencies['Tesseract'] = bool(shutil.which('tesseract'))
-    backend = {'gpu_offload':False,'error':None}
-    if dependencies['inference']:
-        try:
-            import llama_cpp
-            backend['gpu_offload'] = bool(llama_cpp.llama_supports_gpu_offload())
-        except Exception as exc:
-            backend['error'] = str(exc)[:300]
+    # Do not call native llama.cpp capability probes in the API process. Some
+    # wheels execute CPU instructions unsupported by older machines and can
+    # terminate the whole process with SIGILL instead of raising Python error.
+    # Actual model loading remains the authoritative compatibility check.
+    backend = {'gpu_offload':False,
+               'error':'Native backend probe skipped; model loading is the compatibility check.'
+                       if dependencies['inference'] else None}
     return {'os':platform.system(), 'machine':platform.machine(), 'python':platform.python_version(),
             'cpu':platform.processor() or platform.machine(), 'cores':os.cpu_count(),
             'ram_total':memory['ram_total'],'ram_available':memory['ram_available'],

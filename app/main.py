@@ -71,7 +71,7 @@ async def lifespan(app):
             log.warning("First-run token is in %s/setup-token.txt", settings.data_dir)
         elif db.one("SELECT id FROM users WHERE role='admin' LIMIT 1"):
             recovery_token()
-        config = db.get_setting("model_config")
+        config = db.get_setting("model_config") if settings.auto_load_model else None
         def autoload():
             if config:
                 try:
