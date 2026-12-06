@@ -42,7 +42,7 @@ Applying a saved profile only fills the form; click **Load model** to activate i
 
 In **Settings & backup → Connect to Ollama**, enter a local or remote Ollama URL, list installed models, and connect one. On the Ollama host, use `ollama serve` and `ollama pull llama3.2`. Disconnect Ollama to return to GGUF inference. Restrict remote Ollama port 11434 to the trusted network.
 
-In **Models → Offline voice transcription**, download Tiny, Base, Small, Medium, or Large V3. These are faster-whisper directories, not GGUF files, and are stored under `models/transcription/`. Tiny is the default for low-CPU systems; set `NELSON_TRANSCRIPTION_CPU_THREADS` explicitly before startup when using a stronger machine.
+In **Models → Offline voice transcription**, download Tiny, Base, Small, Medium, or Large V3. These are faster-whisper directories, not GGUF files, and are stored under `models/transcription/`. Download multiple sizes if needed, then click **Use model** beside an installed model to choose the one used for voice input; the active choice is shared by the API and worker processes. Tiny is the default for low-CPU systems; set `NELSON_TRANSCRIPTION_CPU_THREADS` explicitly before startup when using a stronger machine.
 
 For an offline site, download the model while online or copy its complete
 directory before disconnecting. Voice requests never download missing model files.

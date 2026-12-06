@@ -5,11 +5,32 @@ async function refreshTranscriptionModels(){
   const result=await api('/transcription/models'); box.replaceChildren();
   result.models.forEach(model=>{
     const row=node('div',undefined,'row'); row.append(node('span',model.label+' ('+model.name+') · '+model.size));
-    const action=button(model.installed?'Installed':'Download',async()=>{
-      action.disabled=true; action.textContent='Downloading…';
-      await api('/transcription/models/'+encodeURIComponent(model.name)+'/download',{method:'POST'});
-      notify(model.label+' transcription model installed.'); await refreshTranscriptionModels();
-    }); action.disabled=model.installed; row.append(action); box.append(row);
+    const download=button(model.installed?'Installed':'Download',async()=>{
+      download.disabled=true; download.textContent='Downloading…';
+      const progress=document.createElement('progress');progress.className='model-download-progress';progress.max=1;
+      const status=node('small','Downloading model files… keep this page open.','model-download-status');
+      row.append(progress,status);
+      try {
+        await api('/transcription/models/'+encodeURIComponent(model.name)+'/download',{method:'POST'});
+        progress.remove();status.textContent='Installed and ready for offline transcription.';
+        notify(model.label+' transcription model installed.'); await refreshTranscriptionModels();
+      } catch(error) {
+        progress.remove();status.textContent='Download failed: '+error.message;status.classList.add('error-text');
+        download.disabled=false;download.textContent='Retry';throw error;
+      }
+    }); download.disabled=model.installed; row.append(download);
+    if(model.installed){
+      const select=button(result.selected===model.name?'Selected':'Use model',async()=>{
+        select.disabled=true;
+        try {
+          await api('/transcription/models/'+encodeURIComponent(model.name)+'/select',{method:'POST'});
+          notify(model.label+' is now the active voice transcription model.');
+          await refreshTranscriptionModels();
+        } finally { select.disabled=false; }
+      });
+      select.disabled=result.selected===model.name; row.append(select);
+    }
+    box.append(row);
   });
 }
 on('download-source','change',()=>{

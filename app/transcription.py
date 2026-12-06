@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 
 from .config import settings
+from . import db
 
 
 class TranscriptionRuntime:
@@ -24,7 +25,7 @@ class TranscriptionRuntime:
                 "Offline transcription is not installed. Install requirements-inference.txt."
             ) from exc
 
-        model_name = settings.transcription_model.strip()
+        model_name = db.get_setting("transcription_model", settings.transcription_model).strip()
         model_path = Path(model_name)
         if model_path.is_absolute():
             local_path = model_path

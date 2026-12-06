@@ -38,9 +38,20 @@ TRANSCRIPTION_MODELS = {
 @router.get('/transcription/models')
 def transcription_models(user=Depends(administrator)):
     root = settings.models_dir / 'transcription'
-    return {'models': [{**item, 'name': name, 'installed': (root / name).is_dir()}
+    return {'models': [{**item, 'name': name, 'installed': (root / name).is_dir() and any((root / name).iterdir())}
                        for name, item in TRANSCRIPTION_MODELS.items()],
-            'selected': settings.transcription_model}
+            'selected': db.get_setting('transcription_model', settings.transcription_model)}
+
+
+@router.post('/transcription/models/{name}/select')
+def select_transcription_model(name: str, user=Depends(administrator)):
+    if name not in TRANSCRIPTION_MODELS:
+        raise HTTPException(404, 'Unknown transcription model.')
+    model_path = settings.models_dir / 'transcription' / name
+    if not model_path.is_dir() or not any(model_path.iterdir()):
+        raise HTTPException(409, 'Download this transcription model before selecting it.')
+    db.set_setting('transcription_model', name)
+    return {'status': 'selected', 'name': name}
 
 
 @router.post('/transcription/models/{name}/download')
