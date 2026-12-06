@@ -1,18 +1,19 @@
 """Bounded extraction; source locations are genuine pages, blocks or row references."""
 import csv
 import io
+import json
 import zipfile
 from pathlib import Path
 
 FORMATS = {'pdf': 'application/pdf', 'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
            'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-           'txt': 'text/plain', 'md': 'text/markdown', 'csv': 'text/csv'}
+           'txt': 'text/plain', 'md': 'text/markdown', 'csv': 'text/csv', 'json': 'application/json'}
 
 
 def validate(payload, name):
     kind = Path(name).suffix.lower().lstrip('.')
     if kind not in FORMATS:
-        raise ValueError('Supported formats: PDF, DOCX, TXT, Markdown, CSV and XLSX. Convert legacy DOC/XLS first.')
+        raise ValueError('Supported formats: PDF, DOCX, TXT, Markdown, CSV, JSON and XLSX. Convert legacy DOC/XLS first.')
     if kind == 'pdf' and not payload.startswith(b'%PDF-'):
         raise ValueError('File is not a PDF.')
     if kind in ('docx', 'xlsx'):
@@ -26,13 +27,20 @@ def validate(payload, name):
                     raise ValueError('File contents do not match its Office extension.')
         except zipfile.BadZipFile:
             raise ValueError('Invalid Office document.')
-    if kind in ('txt', 'md', 'csv'):
+    if kind in ('txt', 'md', 'csv', 'json'):
         try:
             text = payload.decode('utf-8-sig')
         except UnicodeDecodeError:
             raise ValueError('Save text/CSV documents in UTF-8 encoding.')
         if '\x00' in text:
             raise ValueError('Binary contents are not supported as text.')
+        if kind == 'json':
+            try:
+                value = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f'Invalid JSON: {exc.msg}.') from exc
+            if not isinstance(value, (list, dict)):
+                raise ValueError('JSON dataset must be an object or an array of records.')
     return kind
 
 
@@ -55,6 +63,22 @@ def extract_units(payload, kind):
                 raise ValueError('Table exceeds 50,000 rows or 200 columns.')
             text = '; '.join(f'{header[i] if i < len(header) else "Column " + str(i+1)}: {v}' for i,v in enumerate(row))
             yield rownum-1, text, f'CSV row {rownum}'
+    elif kind == 'json':
+        value = json.loads(payload.decode('utf-8-sig'))
+        records = value if isinstance(value, list) else value.get('records', value.get('data', value))
+        if isinstance(records, dict):
+            records = [records]
+        if not isinstance(records, list):
+            raise ValueError('JSON dataset must contain an array of records, or an object with records/data.')
+        if len(records) > 50000:
+            raise ValueError('JSON dataset exceeds 50,000 records.')
+        for number, record in enumerate(records, 1):
+            if not isinstance(record, (dict, list)):
+                raise ValueError(f'JSON record {number} must be an object or array.')
+            text = json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(', ', ': '))
+            if len(text) > 1024 * 1024:
+                raise ValueError(f'JSON record {number} exceeds the 1 MB record limit.')
+            yield number, text, f'JSON record {number}'
     elif kind == 'docx':
         from docx import Document
         from docx.table import Table

@@ -56,7 +56,7 @@ Version 1.2 was merged into main in [PR #1](https://github.com/edunelsonit/nelso
 - Local GGUF loading/unloading, CPU/GPU/context controls, and memory-aware model selection through llama-cpp-python.
 - Streaming responses, stop generation, persistent history, rename, delete, and JSON export.
 - Follow-up questions, full-document summaries, comparisons, and clickable source previews.
-- PDF, DOCX, TXT, Markdown, CSV and XLSX ingestion, plus optional PDF OCR and a durable processing queue.
+- PDF, DOCX, TXT, Markdown, CSV, JSON and XLSX ingestion, plus optional PDF OCR and a durable processing queue.
 - SQLite FTS5 keyword retrieval; optional local semantic embeddings and hybrid search.
 - Downloadable consistent backups, guided restore with target-setting review, and offline restore.
 - Bounded multiple-user request queue with waiting positions, cancellation and administrator pause/resume.
@@ -75,7 +75,7 @@ Version 1.2 was merged into main in [PR #1](https://github.com/edunelsonit/nelso
 |---|---|
 | 1. Guided setup | Check hardware and dependencies, apply suggested CPU settings, and test the loaded model. |
 | 2. Document analysis | Ask follow-up questions, summarise complete selected documents, compare documents, and preview citations. |
-| 3. More document formats | Add DOCX, TXT, Markdown, CSV, and XLSX alongside PDF and optional scanned-PDF OCR. |
+| 3. More document formats | Add DOCX, TXT, Markdown, CSV, JSON and XLSX alongside PDF and optional scanned-PDF OCR. |
 | 4. Model management | Import GGUF files in the browser, check SHA-256 values, inspect metadata, and save configuration profiles. |
 | 5. Shared knowledge | Give existing users reader or editor access to selected knowledge bases. |
 | 6. GUI migration | Upload and validate a backup, review target paths/network/hardware, and activate the restored data on restart. |
@@ -403,9 +403,10 @@ OCR requires requirements-ocr.txt, Tesseract, and the selected language pack. Do
 | DOCX | Main-body paragraphs and top-level tables | Paragraph/table block |
 | TXT / MD | UTF-8 text | Line range |
 | CSV | UTF-8 rows with header labels | CSV row |
+| JSON | UTF-8 object/array records | JSON record |
 | XLSX | Stored/cached cell values, sheet labels | Sheet and row |
 
-Legacy DOC/XLS must be converted first. XLSX formulas are not calculated; save a recalculated workbook or export CSV. Images, Word tracked changes, nested tables, headers/footers and arbitrary embedded objects are not comprehensively extracted. Office archives are limited to 100 MB unpacked; tabular extraction is bounded to 50,000 rows and 200 columns. No macros or formula code is executed.
+Legacy DOC/XLS must be converted first. JSON must be UTF-8 and contain an array of records, or an object with a `records` or `data` array; each record must be an object or array. XLSX formulas are not calculated; save a recalculated workbook or export CSV. Images, Word tracked changes, nested tables, headers/footers and arbitrary embedded objects are not comprehensively extracted. Office archives are limited to 100 MB unpacked; tabular/dataset extraction is bounded to 50,000 rows or records. No macros or formula code is executed.
 
 ## Optional semantic search
 

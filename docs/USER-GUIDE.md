@@ -30,7 +30,7 @@ Press the microphone button after selecting a voice language. The browser record
 
 ## Create document knowledge
 
-Open **Knowledge**, create a knowledge base, and upload supported documents. Use **Upload format → Word documents (.docx)** or **CSV tables (.csv)** to filter the file picker and see format-specific preparation tips. Leave **All supported documents** selected to upload a mixed group of files. A knowledge base is a collection used to scope retrieval.
+Open **Knowledge**, create a knowledge base, and upload supported documents. Use **Upload format → Word documents (.docx)**, **CSV tables (.csv)** or **JSON datasets (.json)** to filter the file picker and see format-specific preparation tips. Leave **All supported documents** selected to upload a mixed group of files. A knowledge base is a collection used to scope retrieval.
 
 | Format | Preparation and source references |
 |---|---|
@@ -38,6 +38,7 @@ Open **Knowledge**, create a knowledge base, and upload supported documents. Use
 | DOCX | Main paragraphs and top-level tables are extracted. References identify source blocks. |
 | TXT / Markdown | Save as UTF-8 text. References identify line ranges. |
 | CSV | Save as UTF-8 with a useful header row. References identify rows. |
+| JSON | Save as UTF-8 with an array of records, or an object containing `records`/`data`. References identify records. |
 | XLSX | Save recalculated workbooks with cached cell values. References identify sheet/row locations. |
 
 Convert legacy `.doc` and `.xls` files first. Excel formulas are not calculated by Nelsonict AI. Embedded images, complex Word structures and unusual layouts may need preparation. Uploading the same original file twice to the same collection is rejected by checksum.
