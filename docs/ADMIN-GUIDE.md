@@ -28,6 +28,8 @@ Collection owners manage reader/editor memberships. Administrator status does no
 
 Use **Models** to import a local GGUF, optionally match a publisher SHA-256, inspect metadata, load/unload, and save profiles. Import stages a file and installs it without overwriting an existing filename. The default upload limit is 20,480 MiB. Model imports need space for staging and a writable model directory.
 
+Administrators can delete an imported GGUF from **Models → Delete selected model**. The model must be unloaded first; deletion is restricted to the configured models directory and cannot be undone.
+
 Start with CPU settings appropriate to the available memory and cores. Model weights, context cache, document processing and optional embeddings all consume RAM. GGUF header/metadata inspection does not validate all tensor data or establish compatibility. GPU settings require a corresponding native inference build; the standard Docker image is CPU-only.
 
 Click **Choose model for this system** to select the largest installed GGUF that passes the conservative memory estimate at the suggested context and apply suggested CPU settings. Context is reduced to 2,048 or 1,024 tokens only if no file fits at the suggested value. Models shows available RAM, each file's estimate and reasons for blocked files. Review the settings, then click **Load model**; choosing a model does not download anything or switch the active model automatically. Oversized files remain available for storage but cannot be selected or loaded.
@@ -130,3 +132,5 @@ Desktop updates are operator-installed. **Check for updates** opens the official
 ## Online model downloads
 
 Open **Models → Download a GGUF model** to download public Hugging Face files or direct HTTPS links. Progress, cancellation and optional SHA-256 verification are provided. See [model downloads](MODEL-DOWNLOADS.md) for instructions, API details and limits.
+
+Use **Find best model for this computer** for automatic selection. The server checks available memory, searches approved Qwen instruction GGUF repositories, selects the largest compatible Q4 model, and queues the download. It never loads the model automatically; review it in Models first.

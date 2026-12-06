@@ -360,7 +360,7 @@ The server checks current memory again for every load, including API requests an
 - Docker's models mount is now writable for imports. The host directory must permit container UID 10001 to write; copying models manually remains available.
 - Model paths are restricted to the configured models directory. Administrators can explicitly download public GGUF files over HTTPS, with progress, cancellation and optional SHA-256 verification. See [model downloads](docs/MODEL-DOWNLOADS.md).
 - Leave chat format blank to use GGUF metadata; override only when the model requires it.
-- Startup attempts to reload the saved configuration after a fresh resource check. Load errors appear in Models.
+- Startup does not automatically load a saved model by default, protecting older/low-CPU systems from native crashes. Administrators load a compatible model manually in Models; set `NELSON_AUTO_LOAD_MODEL=true` only after verification.
 - Loading a replacement may unload the old model first to free memory.
 - The default Docker image is CPU-only. GPU layer settings do not add GPU support.
 - Native NVIDIA/Metal/Vulkan acceleration requires the corresponding inference build.
@@ -391,7 +391,7 @@ Processing:
 4. Divide text into bounded overlapping passages and generate optional embeddings.
 5. Publish all passages in one transaction after indexing succeeds.
 
-Defaults: **25 MB/document, 250 MB original documents/collection owner, 300 pages/PDF, 10,000 passages/knowledge base, 600 seconds/indexing job**. Text, embeddings, and chats consume additional disk space beyond the original-file quota.
+Knowledge limits are resource-aware: each file is capped by the configured ceiling and no more than 25% of currently available RAM or 50% of free model storage; collection storage uses the configured ceiling and no more than 50% of free storage. PDF pages are also reduced on small-memory machines. The default ceilings are **25 MB/document, 250 MB original documents/collection owner, 300 pages/PDF, 10,000 passages/knowledge base, 600 seconds/indexing job**. Text, embeddings, and chats consume additional disk space beyond the original-file quota.
 
 Document states are queued, processing, ready, and failed. Interrupted jobs are requeued when the worker restarts. Reindexing hides old passages until ready. Deleting a document removes its original file and searchable passages; historical conversation excerpts remain.
 

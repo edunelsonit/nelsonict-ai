@@ -136,7 +136,7 @@ class Downloads:
         url = normalize_url(body.url.strip())
         filename = body.filename.strip() or unquote(urlsplit(url).path.rsplit('/',1)[-1])
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._ -]{0,179}\.gguf', filename, re.IGNORECASE):
-            raise DownloadError('Choose a simple .gguf filename without directories.')
+            raise DownloadError('This is the chat-model downloader. Choose a direct .gguf file; Whisper voice models are installed separately under Offline voice transcription.')
         expected = body.sha256.strip().lower()
         if expected and not re.fullmatch('[a-f0-9]{64}', expected):
             raise DownloadError('Expected SHA-256 must contain 64 hexadecimal characters.')

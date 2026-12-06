@@ -19,10 +19,10 @@ from starlette.background import BackgroundTask
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import db
 from .features import router as feature_router
-from .model_downloads import router as download_router, downloads
+from .model_downloads import router as download_router, downloads, DownloadRequest
 from .config import settings
 from .inference import runtime
-from .model_resources import assess_model, memory_snapshot
+from .model_resources import assess_model, memory_snapshot, knowledge_limits
 from .request_queue import scheduler
 from .retrieval import search
 from .document_chat import selected_documents, all_passages, summarise
@@ -93,6 +93,46 @@ async def lifespan(app):
 app = FastAPI(title="Nelsonict AI", version="1.2.0", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.include_router(feature_router)
 app.include_router(download_router)
+
+@app.post('/api/models/auto-download')
+async def auto_download_model(user=Depends(administrator)):
+    """Find a conservative instruction GGUF that fits this machine and queue it."""
+    snapshot = memory_snapshot()
+    budget = snapshot['budget_bytes']
+    repositories = [
+        'Qwen/Qwen2.5-1.5B-Instruct-GGUF',
+        'Qwen/Qwen2.5-3B-Instruct-GGUF',
+        'Qwen/Qwen2.5-7B-Instruct-GGUF',
+    ]
+    try:
+        import httpx
+        candidates = []
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True, trust_env=False) as client:
+            for repo in repositories:
+                response = await client.get('https://huggingface.co/api/models/' + repo)
+                if response.status_code != 200:
+                    continue
+                listing = response.json()
+                for item in listing.get('siblings', []):
+                    name, size = item.get('rfilename', ''), item.get('size') or 0
+                    lower = name.lower()
+                    if not lower.endswith('.gguf') or not size or 'q4' not in lower:
+                        continue
+                    if size * 1.35 <= budget:
+                        score = (size, 0 if 'q4_k_m' in lower else 1, repo)
+                        candidates.append((score, repo, name, size))
+    except Exception as exc:
+        raise HTTPException(502, 'Could not search Hugging Face. Check the server internet connection.') from exc
+    if not candidates:
+        raise HTTPException(409, 'No recommended GGUF model fits this system\'s current memory budget.')
+    _, repo, filename, size = max(candidates)
+    url = 'https://huggingface.co/' + repo + '/resolve/main/' + filename
+    try:
+        identifier = downloads.start(DownloadRequest(url=url, filename=filename), user['id'])
+    except Exception as exc:
+        raise HTTPException(409, str(exc)[:300]) from exc
+    return {'id': identifier, 'repository': repo, 'filename': filename,
+            'bytes': size, 'message': 'Best compatible model selected and download started. It will not load automatically.'}
 from .migration import router as migration_router
 from .quality import router as quality_router
 from .operations import router as queue_router
@@ -334,9 +374,10 @@ async def upload(identifier: int, request: Request, user=Depends(current_user)):
     from urllib.parse import unquote
     name = unquote(request.headers.get("X-Filename", "document.pdf")).replace("\\", "/").rsplit("/", 1)[-1][:180]
     payload = bytearray()
+    limits = knowledge_limits()
     async for part in request.stream():
-        if len(payload) + len(part) > settings.max_upload_mb * 1024 * 1024:
-            raise HTTPException(413, "Document exceeds the upload size limit.")
+        if len(payload) + len(part) > limits['upload_bytes']:
+            raise HTTPException(413, f"Document exceeds the current resource limit of {limits['upload_bytes'] // (1024 * 1024)} MB.")
         payload.extend(part)
     try:
         kind = await asyncio.to_thread(validate, bytes(payload), name)
@@ -349,7 +390,7 @@ async def upload(identifier: int, request: Request, user=Depends(current_user)):
             total = conn.execute(
                 "SELECT coalesce(sum(d.size),0) FROM documents d JOIN knowledge_bases k ON k.id=d.kb_id WHERE k.user_id=?",
                 (collection["user_id"],)).fetchone()[0]
-            if total + len(payload) > settings.user_storage_mb * 1024 * 1024:
+            if total + len(payload) > limits['storage_bytes']:
                 raise HTTPException(413, "Your document storage quota is full.")
             try:
                 identifier_new = conn.execute(
@@ -628,9 +669,12 @@ def stop_chat(identifier: int, user=Depends(current_user)):
 @app.get("/api/status")
 def status(user=Depends(current_user)):
     heartbeat = db.get_setting("worker_heartbeat", 0)
+    limits = knowledge_limits()
     return {"model": runtime.status(), "worker_online": time.time() - heartbeat < 15,
             "search": "hybrid" if settings.embedding_model else "keyword",
-            "upload_limit_mb": settings.max_upload_mb, "storage_limit_mb": settings.user_storage_mb}
+            "upload_limit_mb": limits['upload_bytes'] // (1024 * 1024),
+            "storage_limit_mb": limits['storage_bytes'] // (1024 * 1024),
+            "page_limit": limits['page_limit']}
 
 
 @app.get('/api/ollama/models')
@@ -675,6 +719,21 @@ def models(user=Depends(administrator)):
         except OSError:
             continue
     return {"models": available, **runtime.status()}
+
+
+@app.delete("/api/models/{filename}")
+def delete_model(filename: str, user=Depends(administrator)):
+    path = runtime.path(filename)
+    active = runtime.status().get('config') or {}
+    if active.get('filename') == filename:
+        raise HTTPException(409, 'Unload this model before deleting it.')
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        raise HTTPException(404, 'Model file not found.')
+    except OSError as exc:
+        raise HTTPException(500, 'Model could not be deleted: ' + str(exc)[:200])
+    return {'ok': True, 'filename': filename}
 
 
 @app.get("/api/models/resources")

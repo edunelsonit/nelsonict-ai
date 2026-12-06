@@ -5,14 +5,16 @@ from pypdf import PdfReader
 from . import db
 from .config import settings
 from .retrieval import chunk_text, embed
+from .model_resources import knowledge_limits
 
 
 def extract_pages(pdf):
     reader = PdfReader(io.BytesIO(pdf))
     if reader.is_encrypted:
         raise ValueError("Password-protected PDFs are not supported. Upload an unlocked copy.")
-    if len(reader.pages) > settings.max_pages:
-        raise ValueError(f"PDF exceeds the {settings.max_pages}-page limit.")
+    page_limit = knowledge_limits()['page_limit']
+    if len(reader.pages) > page_limit:
+        raise ValueError(f"PDF exceeds the current resource-based {page_limit}-page limit.")
     rendered = None
     try:
         for index, page in enumerate(reader.pages):

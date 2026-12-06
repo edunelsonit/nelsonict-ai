@@ -224,6 +224,26 @@ function cleanResponse(value) {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+function escapeHtml(value) { return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
+function inlineMarkdown(value) {
+  let text=escapeHtml(value);
+  text=text.replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/__([^_]+)__/g,"<strong>$1</strong>");
+  text=text.replace(/\*([^*]+)\*/g,"<em>$1</em>").replace(/_([^_]+)_/g,"<em>$1</em>");
+  return text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+function renderMarkdown(element, value) {
+  const lines=cleanResponse(value).split("\n"), html=[];let list=null,inCode=false,code=[];
+  const close=()=>{if(list){html.push(list==='ol'?'</ol>':'</ul>');list=null;}};
+  for(const raw of lines){const line=raw.trimEnd();
+    if(line.startsWith('```')){if(inCode){html.push('<pre><code>'+escapeHtml(code.join('\n'))+'</code></pre>');code=[];inCode=false;}else{close();inCode=true;}continue;}
+    if(inCode){code.push(line);continue;} if(!line.trim()){close();continue;}
+    let m=line.match(/^(#{1,3})\s+(.+)$/);if(m){close();html.push('<h'+m[1].length+'>'+inlineMarkdown(m[2])+'</h'+m[1].length+'>');continue;}
+    m=line.match(/^[-*+]\s+(.+)$/);if(m){if(list!=='ul'){close();list='ul';html.push('<ul>');}html.push('<li>'+inlineMarkdown(m[1])+'</li>');continue;}
+    m=line.match(/^\d+[.)]\s+(.+)$/);if(m){if(list!=='ol'){close();list='ol';html.push('<ol>');}html.push('<li>'+inlineMarkdown(m[1])+'</li>');continue;}
+    close();html.push('<p>'+inlineMarkdown(line)+'</p>');
+  }
+  if(inCode)html.push('<pre><code>'+escapeHtml(code.join('\n'))+'</code></pre>');close();element.innerHTML=html.join('');
+}
 async function copyResponse(text, copyButton) {
   const value=cleanResponse(text);
   try {
@@ -238,10 +258,10 @@ async function copyResponse(text, copyButton) {
 function message(role, content, sources=[], status="complete") {
   const article = node("article", undefined, "message " + role);
   article.append(node("div", role === "user" ? "YOU" : "NELSONICT AI", "message-label"));
-  const text = node("div", role === "assistant" ? cleanResponse(content) : content, "message-text");
+  const text = node("div", role === "assistant" ? undefined : content, "message-text");
+  if (role === "assistant") renderMarkdown(text, content);
   article.append(text);
   if (role === "assistant") article.append(button("Copy", () => copyResponse(text.textContent, article.querySelector("button")), "quiet copy-response"));
-  if (sources.length) renderCitedText(text, content, sources);
   renderSources(article, sources);
   if (status !== "complete" && status !== "generating") article.append(node("small", status, "muted"));
   $("messages").append(article);
@@ -546,7 +566,7 @@ on("chat-form","submit",async e=>{
         if(event.type==="queue" || event.type==="progress") {$("chat-hint").textContent=event.message;setChatStatus(event.message);}
         if(event.type==="done") finalStatus=event.status==="complete"?"Response complete.":event.status==="cancelled"?"Response stopped.":"Response interrupted.";
       }
-      output.text.textContent=cleanResponse(output.text.textContent);
+      renderMarkdown(output.text, output.text.textContent);
       $("messages").scrollTop=$("messages").scrollHeight;
     }
   } catch(error) {
@@ -657,6 +677,12 @@ on("model-form","submit",async e=>{
   } finally {modelSafety.loading=false;renderModelResources();}
 });
 on("unload-model","click",async()=>{await api("/models/unload",{method:"POST"});await refreshModels();await refreshStatus();});
+on("delete-model","click",async()=>{
+  const filename=$("model-file").value;if(!filename)return;
+  if(!confirm("Permanently delete "+filename+"? This cannot be undone."))return;
+  await api("/models/"+encodeURIComponent(filename),{method:"DELETE"});
+  $("model-file").value="";await refreshModels();notify("Model deleted.");
+});
 on("model-file","change",updateModelAction);
 on("ollama-refresh","click",async()=>{const result=await api("/ollama/models");$("ollama-url").value=result.url;$("ollama-model-list").replaceChildren(...(result.models||[]).map(item=>node("p",item.name)));$("ollama-status").textContent="Ollama connection available.";});
 on("ollama-form","submit",async e=>{e.preventDefault();$("ollama-status").textContent="Connecting to Ollama…";await api("/ollama/connect",{method:"POST",body:{url:$("ollama-url").value.trim(),model:$("ollama-model").value.trim()}});$("ollama-status").textContent="Ollama model connected. New chats will use it.";await refreshStatus();});

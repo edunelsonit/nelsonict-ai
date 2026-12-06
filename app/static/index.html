@@ -86,9 +86,9 @@
  </section>
  <section id="view-models" class="view" hidden>
  <div class="section-heading"><div><h1>Intelligence on your terms.</h1><p>Load a compatible instruction-tuned GGUF model from the server’s models folder.</p></div><button id="refresh-models">Refresh files</button></div>
- <div class="card"><h2>Download a GGUF model</h2><p>Download a public model directly to this server. You can keep using the workspace while it downloads.</p>
+ <div class="card"><h2>Download a GGUF model</h2><p>Download a public model directly to this server. You can keep using the workspace while it downloads.</p><button type="button" id="auto-download-model" class="primary">Find best model for this computer</button><p class="muted">Searches Hugging Face for a compatible instruction model, downloads it, and leaves it unloaded until you confirm.</p>
  <form id="model-download-form"><label>Download source<select id="download-source"><option value="huggingface">Hugging Face repository</option><option value="url">Direct HTTPS file URL</option></select></label>
- <div id="download-hf-fields"><label>Hugging Face repository link<input id="download-repo" type="url" placeholder="https://huggingface.co/publisher/model-GGUF" required></label><p class="muted">Paste the repository page link. System capacity is checked and a GGUF that fits is selected automatically to help avoid slow responses.</p></div>
+ <div id="download-hf-fields"><label>Hugging Face repository link<input id="download-repo" type="url" placeholder="https://huggingface.co/publisher/model-GGUF" required></label><p class="muted">Chat models only. The repository must contain a .gguf file. For Whisper voice models, use <b>Offline voice transcription</b> below.</p></div>
  <label id="download-url-label" hidden>HTTPS file URL<input id="download-url" type="url" placeholder="https://huggingface.co/owner/model/resolve/main/model.gguf"></label>
  <div class="two-column"><label>Save as (optional)<input id="download-filename" placeholder="Leave blank to use the file's name" maxlength="185"></label><label>Expected SHA-256 (optional)<input id="download-sha" pattern="[a-fA-F0-9]{64}" placeholder="Publisher's checksum"></label></div>
  <button id="download-start" class="primary">Download model</button></form>
@@ -103,7 +103,7 @@
  <label>Maximum response tokens<input id="model-tokens" type="number" min="64" max="2048" value="256" required></label></div>
  <label>Temperature<input id="model-temperature" type="number" min="0" max="1.5" step="0.1" value="0.3" required></label>
  <label>Chat format override<input id="model-format" placeholder="Leave empty to use GGUF metadata" maxlength="80"></label>
- <div class="row"><button class="primary" id="load-model" disabled>Load selected model</button><button type="button" id="unload-model">Unload active model</button></div><p id="model-switch-status" class="muted" role="status"></p></form>
+ <div class="row"><button class="primary" id="load-model" disabled>Load selected model</button><button type="button" id="unload-model">Unload active model</button><button type="button" id="delete-model" class="quiet danger">Delete selected model</button></div><p id="model-switch-status" class="muted" role="status"></p></form>
  <div class="card"><span class="eyebrow">ACTIVE MODEL</span><h2>One model. Your machine.</h2><p id="model-details">Checking model status…</p>
  <p>Place your GGUF file in the configured models folder, then refresh. Models are never uploaded to a cloud service.</p>
  <p>Start with CPU mode: GPU layers <b>0</b>. GPU acceleration requires a compatible build of llama-cpp-python.</p>

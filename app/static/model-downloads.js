@@ -17,6 +17,11 @@ on('download-source','change',()=>{
   $('download-hf-fields').hidden=!hf;$('download-url-label').hidden=hf;$('download-url').required=!hf;
   $('download-repo').required=hf;
 });
+on('auto-download-model','click',async()=>{
+  const button=$('auto-download-model');button.disabled=true;button.textContent='Searching compatible models…';
+  try{const result=await api('/models/auto-download',{method:'POST'});notify('Selected '+result.filename+'. Download started.');await refreshDownloads();}
+  finally{button.disabled=false;button.textContent='Find best model for this computer';}
+});
 on('model-download-form','submit',async e=>{
   e.preventDefault();let url=$('download-url').value.trim();
   if($('download-source').value==='huggingface'){

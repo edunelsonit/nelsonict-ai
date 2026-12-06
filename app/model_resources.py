@@ -13,11 +13,13 @@ import math
 import os
 import platform
 import re
+import shutil
 from pathlib import Path
 
 import psutil
 
 from .machine import inspect_gguf
+from .config import settings
 
 MIB = 1024**2
 GIB = 1024**3
@@ -147,6 +149,28 @@ def memory_snapshot():
                         'threads': max(1, min(cores, 8)), 'gpu_layers': 0},
         'note': note,
     }
+
+
+def knowledge_limits():
+    """Effective dataset limits based on current RAM and model storage."""
+    memory = memory_snapshot()
+    available_ram = max(1, memory['ram_available'])
+    try:
+        free_storage = max(1, shutil.disk_usage(settings.models_dir).free)
+    except OSError:
+        free_storage = 1
+    ram_file = int(available_ram * 0.25)
+    storage_file = int(free_storage * 0.50)
+    upload_bytes = min(settings.max_upload_mb * MIB, ram_file, storage_file)
+    upload_bytes = max(MIB, upload_bytes)
+    storage_bytes = min(settings.user_storage_mb * MIB, int(free_storage * 0.50))
+    storage_bytes = max(upload_bytes, storage_bytes)
+    # A conservative 4 MiB/page working budget prevents large PDFs from
+    # exhausting memory during extraction/OCR on small machines.
+    page_limit = max(1, min(settings.max_pages, int(ram_file / (4 * MIB))))
+    return {'upload_bytes': upload_bytes, 'storage_bytes': storage_bytes,
+            'page_limit': page_limit, 'ram_available': available_ram,
+            'free_storage': free_storage}
 
 
 def _positive_integer(value, name, maximum=1_000_000_000):

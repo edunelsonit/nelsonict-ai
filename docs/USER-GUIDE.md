@@ -45,7 +45,7 @@ Convert legacy `.doc` and `.xls` files first. Excel formulas are not calculated 
 
 Documents pass through **queued → processing → ready**, or **failed** with an error. A separate worker handles processing. Ready means indexing completed; it does not certify that extraction or OCR is accurate. Ask your administrator about files that remain queued or fail repeatedly.
 
-Default limits are 25 MiB per original document, 250 MiB of originals per collection owner, 300 PDF pages and 10,000 passages per collection. Editor uploads count against the owner's quota. Extracted text, vectors and conversations consume additional storage.
+Default ceilings are 25 MiB per original document, 250 MiB of originals per collection owner, 300 PDF pages and 10,000 passages per collection. At runtime, file and collection limits are reduced when needed to stay within 25% of available RAM and 50% of free storage; PDF page limits also adapt to available RAM. The current limits are shown in the application status. Editor uploads count against the owner's quota. Extracted text, vectors and conversations consume additional storage.
 
 ## Ask document questions
 

@@ -38,6 +38,23 @@ another LAN device may require HTTPS; localhost is treated as a secure context.
 
 Install Ollama on the inference machine and pull a model with `ollama pull llama3.2`. Configure Ollama to listen on its LAN address, restrict TCP port 11434 to the Nelsonict server or trusted private network, and enter `http://<ollama-host>:11434` in the administrator dashboard. Test with `curl http://<ollama-host>:11434/api/tags`. Do not expose Ollama directly to the public internet.
 
+## Docker Model Runner
+
+Docker Model Runner is separate from Nelsonict's local `models/` GGUF folder.
+Check support with `docker model --help`. On Docker Engine, install and start
+it with `docker model install-runner` and `docker model start-runner`. Then use
+the exact catalog reference:
+
+```bash
+docker model search Qwen
+docker model pull hf.co/<publisher>/<model>-GGUF
+docker model run hf.co/<publisher>/<model>-GGUF
+```
+
+Do not enter a Docker Model Runner reference in Nelsonict's GGUF import field or
+use it as a faster-whisper voice model. Docker-hosted models require a compatible
+OpenAI/Ollama endpoint and should remain restricted to the trusted host/network.
+
 ## HTTPS with Caddy installed on the host
 
 1. Point your domain's DNS to the server.
