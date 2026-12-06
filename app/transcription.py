@@ -39,7 +39,10 @@ class TranscriptionRuntime:
         with self._lock:
             if self._model is None or self._model_key != key:
                 try:
-                    self._model = WhisperModel(key, device="cpu", compute_type="int8", local_files_only=local)
+                    self._model = WhisperModel(
+                        key, device="cpu", compute_type="int8", local_files_only=local,
+                        cpu_threads=settings.transcription_cpu_threads, num_workers=1
+                    )
                 except Exception as exc:
                     if local:
                         raise RuntimeError(
@@ -50,11 +53,15 @@ class TranscriptionRuntime:
                         "or set NELSON_TRANSCRIPTION_MODEL to a local faster-whisper model directory."
                     ) from exc
                 self._model_key = key
-            segments, info = self._model.transcribe(
-                str(audio_path), language=language or None, vad_filter=True,
-                beam_size=5, condition_on_previous_text=True
-            )
-            text = " ".join(segment.text.strip() for segment in segments).strip()
+            try:
+                segments, info = self._model.transcribe(
+                    str(audio_path), language=language or None, vad_filter=True,
+                    beam_size=1, best_of=1, patience=1, condition_on_previous_text=False,
+                    temperature=0.0
+                )
+                text = " ".join(segment.text.strip() for segment in segments).strip()
+            except Exception as exc:
+                raise RuntimeError(f"Audio could not be decoded or transcribed: {exc}") from exc
             return {"text": text, "language": info.language, "duration": info.duration}
 
 

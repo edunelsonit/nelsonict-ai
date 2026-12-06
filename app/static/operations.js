@@ -51,7 +51,8 @@ async function showSite(){
   $('site-edit-origins').value=site.origins.join('\n');$('site-enabled').checked=Boolean(site.enabled);
   const docs=await api('/knowledge/'+site.kb_id+'/documents');
   docs.forEach(d=>{const label=node('label',d.name+' · '+d.status),check=node('input');check.type='checkbox';check.value=d.id;check.className='public-document';check.disabled=d.status!=='ready';check.checked=site.approved.some(p=>p.document_id===d.id);label.prepend(check);$('site-documents').append(label);});
-  $('site-snippet').value='<iframe src="'+location.origin+'/widget/'+site.id+'" title="Nelsonict AI" width="100%" height="620" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+  const embed='<iframe src="'+location.origin+'/widget/'+site.id+'" title="Nelsonict AI" width="100%" height="620" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+  $('site-snippet').value=site.enabled&&site.share_url?'Share link: '+location.origin+site.share_url+'\n\nEmbed code:\n'+embed:'Enable the public assistant to generate a share link.';
 }
 on('site-select','change',showSite);
 on('site-create','submit',async e=>{e.preventDefault();const r=await api('/public-sites',{method:'POST',body:{name:$('site-name').value,origins:$('site-origins').value.split('\n').map(x=>x.trim()).filter(Boolean)}});await refreshLists();await refreshSites();$('site-select').value=r.id;await showSite();notify('Separate public collection created. Upload documents before approving publication.');});

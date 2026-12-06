@@ -1,5 +1,6 @@
 'use strict';
-const site=location.pathname.split('/').pop();
+const parts=location.pathname.split('/').filter(Boolean), shared=parts[0]==='share';
+const site=parts[1]||parts[0], apiBase=shared?'/api/public/share/'+site:'/api/public/'+site;
 const get=id=>document.getElementById(id);
 let token=null, controller=null;
 get('ask').addEventListener('submit',async event=>{
@@ -8,7 +9,7 @@ get('ask').addEventListener('submit',async event=>{
   const question=document.createElement('p');question.textContent=get('question').value;
   const answer=document.createElement('p');get('answers').append(question,answer);
   try {
-    const response=await fetch('/api/public/'+site+'/chat',{method:'POST',credentials:'omit',signal:controller.signal,
+    const response=await fetch(apiBase+'/chat',{method:'POST',credentials:'omit',signal:controller.signal,
       headers:{'Content-Type':'application/json','X-Nelson-Client':'web'},body:JSON.stringify({question:get('question').value})});
     if(!response.ok){const e=await response.json();throw new Error(typeof e.detail==='string'?e.detail:'Request rejected.');}
     get('question').value='';const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
@@ -26,6 +27,6 @@ get('ask').addEventListener('submit',async event=>{
   finally {controller=null;token=null;get('send').disabled=false;get('stop').hidden=true;}
 });
 get('stop').addEventListener('click',async()=>{
-  if(token)await fetch('/api/public/'+site+'/cancel/'+token,{method:'POST',credentials:'omit',headers:{'X-Nelson-Client':'web'}});
+  if(token)await fetch(apiBase+'/cancel/'+token,{method:'POST',credentials:'omit',headers:{'X-Nelson-Client':'web'}});
   if(controller)controller.abort();
 });

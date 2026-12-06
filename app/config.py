@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     models_dir: Path = Path("models")
     embedding_model: str = ""
     transcription_model: str = "small"
+    # Keep voice transcription usable on small VPS/laptops; increase explicitly
+    # with NELSON_TRANSCRIPTION_CPU_THREADS when more CPU is available.
+    transcription_cpu_threads: int = Field(default=1, ge=1, le=16)
     cookie_secure: bool = False
     allowed_hosts: str = "localhost,127.0.0.1,testserver"
     session_hours: int = 24

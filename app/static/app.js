@@ -159,7 +159,7 @@ if (SpeechRecognition) {
       try {
         setChatStatus("Transcribing locally…");
         const form = new FormData();
-        form.append("audio", new Blob(chunks, {type}), "voice.webm");
+        form.append("audio", new Blob(chunks, {type}), type.includes("ogg") ? "voice.ogg" : "voice.webm");
         form.append("language", normalizeSpeechLanguage(speechSelect?.value || navigator.language || "en-US").split("-")[0]);
         const result = await api("/transcribe", {method: "POST", body: form});
         $("question").value = [prefix, result.text].filter(Boolean).join(" ").slice(0, 12000);

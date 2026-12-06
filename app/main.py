@@ -126,7 +126,7 @@ async def transcribe_audio(audio: UploadFile = File(...), language: str | None =
     data = await audio.read()
     if not data or len(data) > 25 * 1024 * 1024:
         raise HTTPException(413, "Recording must be between 1 byte and 25 MB.")
-    suffix = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/x-wav": ".wav",
+        suffix = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/x-wav": ".wav",
               "audio/mpeg": ".mp3", "audio/mp4": ".mp4"}[content_type]
     import tempfile
     path = None

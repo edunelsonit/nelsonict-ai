@@ -1,9 +1,11 @@
 FROM python:3.12-slim-bookworm AS build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 CMAKE_ARGS="-DGGML_NATIVE=OFF" CMAKE_BUILD_PARALLEL_LEVEL=2
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake libgomp1 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY requirements.txt requirements-inference.txt requirements-ocr.txt ./
-RUN pip wheel --wheel-dir=/wheels -r requirements.txt -r requirements-inference.txt -r requirements-ocr.txt
+RUN pip wheel --wheel-dir=/wheels --prefer-binary \
+    -r requirements.txt -r requirements-inference.txt -r requirements-ocr.txt
 
 FROM python:3.12-slim-bookworm
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \

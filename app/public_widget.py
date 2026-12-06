@@ -47,20 +47,31 @@ def live_site(identifier):
     return row
 
 
+def live_shared_site(token):
+    if not isinstance(token, str) or len(token) != 43:
+        raise HTTPException(404, 'Public assistant unavailable.')
+    row=db.one('SELECT s.* FROM public_sites s JOIN users u ON u.id=s.owner_id WHERE s.share_token=? AND s.enabled=1 AND u.disabled=0',(token,))
+    if not row:
+        raise HTTPException(404,'Public assistant unavailable.')
+    return row
+
+
 @router.get('/api/public-sites')
 def sites(user=Depends(administrator)):
     rows=db.rows('SELECT * FROM public_sites WHERE owner_id=?',(user['id'],))
     for row in rows:
         row['origins']=json.loads(row['origins'])
         row['approved']=db.rows('SELECT document_id,sha256 FROM public_documents WHERE site_id=?',(row['id'],))
+        row['share_url']='/share/'+row['share_token'] if row.get('share_token') and row['enabled'] else None
     return rows
 
 
 @router.post('/api/public-sites',status_code=201)
 def create(body: Site,user=Depends(administrator)):
+    share_token=secrets.token_urlsafe(32)
     with db.connect() as conn:
         kb=conn.execute('INSERT INTO knowledge_bases(user_id,name) VALUES(?,?)',(user['id'],'Public · '+body.name)).lastrowid
-        identifier=conn.execute('INSERT INTO public_sites(owner_id,kb_id,name,origins) VALUES(?,?,?,?)',(user['id'],kb,body.name,json.dumps(body.origins))).lastrowid
+        identifier=conn.execute('INSERT INTO public_sites(owner_id,kb_id,name,origins,share_token) VALUES(?,?,?,?,?)',(user['id'],kb,body.name,json.dumps(body.origins),share_token)).lastrowid
     return {'id':identifier,'kb_id':kb}
 
 
@@ -108,10 +119,19 @@ def delete_site(identifier: int,user=Depends(administrator)):
     return {'ok':True}
 
 
+def widget_html():
+    return HTMLResponse('''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nelsonict AI</title><link rel="stylesheet" href="/widget.css"><script defer src="/widget.js"></script></head><body><main><h1>Ask Nelsonict AI</h1><p>Answers from approved public information. Do not enter private information. AI can make mistakes.</p><div id="answers" aria-live="polite"></div><form id="ask"><label for="question">Your question</label><textarea id="question" maxlength="2000" required></textarea><button id="send">Ask</button><button id="stop" type="button" hidden>Cancel</button></form><p id="status" role="status"></p></main></body></html>''')
+
 @router.get('/widget/{identifier}',response_class=HTMLResponse)
 def widget(identifier: int):
     live_site(identifier)
-    return HTMLResponse('''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nelsonict AI</title><link rel="stylesheet" href="/widget.css"><script defer src="/widget.js"></script></head><body><main><h1>Ask Nelsonict AI</h1><p>Answers from approved public information. Do not enter private information. AI can make mistakes.</p><div id="answers" aria-live="polite"></div><form id="ask"><label for="question">Your question</label><textarea id="question" maxlength="2000" required></textarea><button id="send">Ask</button><button id="stop" type="button" hidden>Cancel</button></form><p id="status" role="status"></p></main></body></html>''')
+    return widget_html()
+
+
+@router.get('/share/{token}',response_class=HTMLResponse)
+def shared_widget(token: str):
+    live_shared_site(token)
+    return widget_html()
 
 
 class PublicQuestion(BaseModel):
@@ -209,8 +229,20 @@ async def chat(identifier: int,body: PublicQuestion,request: Request):
     return StreamingResponse(stream(),media_type='text/event-stream',headers={'X-Accel-Buffering':'no'})
 
 
+@router.post('/api/public/share/{token}/chat')
+async def shared_chat(token: str,body: PublicQuestion,request: Request):
+    site=live_shared_site(token)
+    return await chat(site['id'],body,request)
+
+
 @router.post('/api/public/{identifier}/cancel/{token}')
 def cancel(identifier: int,token: str):
     if len(token)!=32 or any(c not in '0123456789abcdef' for c in token):
         raise HTTPException(400,'Invalid request token.')
     return {'cancelled':scheduler.cancel(f'public:{identifier}:{token}',0)}
+
+
+@router.post('/api/public/share/{share_token}/cancel/{token}')
+def shared_cancel(share_token: str,token: str):
+    site=live_shared_site(share_token)
+    return cancel(site['id'],token)
