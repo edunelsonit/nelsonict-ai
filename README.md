@@ -101,7 +101,7 @@ Internet access is needed to obtain dependencies and models. Normal chat and doc
 
 The Docker image includes the Ollama client and faster-whisper runtime, but not Ollama itself or model weights. The administrator dashboard needs outbound HTTPS access when downloading GGUF or faster-whisper models. After models are installed, voice transcription and local chat can operate without internet. To use Ollama, run Ollama separately on the host or another machine.
 
-Voice input requires the inference dependencies from `requirements-inference.txt`. On first use, the default `tiny` faster-whisper model is downloaded once and uses one CPU thread with low-latency decoding. Set `NELSON_TRANSCRIPTION_MODEL=small` or `NELSON_TRANSCRIPTION_CPU_THREADS` explicitly on stronger machines. To remain strictly offline, download or copy a faster-whisper model directory first and set `NELSON_TRANSCRIPTION_MODEL` to that local directory. After transcription, voice input is submitted through the same conversation, retrieval, history, and response flow as typed chat.
+Voice input requires the inference dependencies from `requirements-inference.txt` and a locally installed faster-whisper model. The default `tiny` model uses one CPU thread with low-latency decoding. Install the model while online or copy its complete directory to the server before disconnecting it. Voice recording uses local MediaRecorder and never browser cloud speech recognition; audio is sent only to the local server and then through the normal chat flow. Set `NELSON_TRANSCRIPTION_MODEL=small` or `NELSON_TRANSCRIPTION_CPU_THREADS` explicitly on stronger machines.
 
 ## Quick start — Docker CPU
 

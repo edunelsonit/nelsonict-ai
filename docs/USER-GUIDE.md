@@ -26,7 +26,7 @@ Each response shows a live elapsed timer while the model is generating and the f
 
 ## Voice input
 
-Press the microphone button after selecting a voice language. The recording is transcribed and submitted through the same conversation flow as typed chat. Offline transcription requires an administrator-installed faster-whisper model, separate from the `.gguf` chat model.
+Press the microphone button after selecting a voice language. The browser records locally and the server transcribes it with faster-whisper; browser cloud speech recognition is not used. Offline transcription requires an administrator-installed faster-whisper model, separate from the `.gguf` chat model.
 
 ## Create document knowledge
 

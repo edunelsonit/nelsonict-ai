@@ -42,6 +42,9 @@ In **Settings & backup → Connect to Ollama**, enter a local or remote Ollama U
 
 In **Models → Offline voice transcription**, download Tiny, Base, Small, Medium, or Large V3. These are faster-whisper directories, not GGUF files, and are stored under `models/transcription/`. Tiny is the default for low-CPU systems; set `NELSON_TRANSCRIPTION_CPU_THREADS` explicitly before startup when using a stronger machine.
 
+For an offline site, download the model while online or copy its complete
+directory before disconnecting. Voice requests never download missing model files.
+
 ## Keep the queue manageable
 
 Open **Operations & website → Request queue** to see request type, account, state and position. Private chat, evaluation and anonymous public requests share a single model.

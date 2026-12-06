@@ -102,6 +102,10 @@ for router in (migration_router, quality_router, queue_router, public_router):
 def trusted_hosts():
     hosts = {item.strip() for item in settings.allowed_hosts.split(",") if item.strip()}
     if settings.bind_host in ("0.0.0.0", "::"):
+        # A wildcard listener is commonly reached through localhost or the
+        # wildcard address itself during local startup. Keep these aliases
+        # accepted without weakening validation to arbitrary hosts.
+        hosts.update({"localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"})
         hosts.update({socket.gethostname(), socket.getfqdn()})
         try:
             probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

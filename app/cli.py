@@ -119,7 +119,10 @@ def main():
                     api = [sys.executable, "-m", "uvicorn", "app.main:app", "--host", host, "--port", str(port), "--workers", "1"]
                 processes.append(subprocess.Popen(worker))
                 processes.append(subprocess.Popen(api))
-                print(f"Nelsonict AI: http://{host}:{port}", flush=True)
+                display_host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
+                if ":" in display_host and not display_host.startswith("["):
+                    display_host = "[" + display_host + "]"
+                print(f"Nelsonict AI: http://{display_host}:{port}", flush=True)
                 while all(p.poll() is None for p in processes):
                     if stop_file.exists():
                         stop_file.unlink(missing_ok=True)
@@ -128,6 +131,10 @@ def main():
                         break
                     time.sleep(0.5)
                 restarting = restart_file.exists()
+                if not restarting:
+                    failed = [p for p in processes if p.returncode not in (None, 0)]
+                    if failed:
+                        print("Nelsonict AI stopped because a service exited unexpectedly. Check the service output above.", file=sys.stderr, flush=True)
                 stop_children()
                 if not restarting:
                     break

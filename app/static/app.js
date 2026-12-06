@@ -55,10 +55,12 @@ function setChatStatus(message, linger=0) {
   $("chat-status").hidden=!message;$("chat-status-text").textContent=message||"";
   if(linger)chatStatusTimer=setTimeout(()=>{if(!state.busy)setChatStatus("");},linger);
 }
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Do not use browser SpeechRecognition: it may send audio to a cloud service.
+// MediaRecorder below keeps voice input local to this server.
+const SpeechRecognition = null;
 const speechButton = $("speech-input");
 const speechSelect = $("speech-language");
-const speechTitle = "Voice input uses your browser's speech recognition; audio handling depends on your browser and provider.";
+const speechTitle = "Voice input is transcribed locally on this server.";
 function normalizeSpeechLanguage(value) {
   const options = Array.from(speechSelect?.options || []);
   if (!value || !options.length) return "en-US";
@@ -74,7 +76,6 @@ if (speechSelect) {
     const value = normalizeSpeechLanguage(speechSelect.value);
     speechSelect.value = value;
     localStorage.setItem("nelson-speech-language", value);
-    if (recognition) recognition.lang = value;
   });
 }
 if (SpeechRecognition) {

@@ -94,9 +94,10 @@ def initialize():
         if "knowledge_id" not in columns:
             conn.execute("ALTER TABLE messages ADD COLUMN knowledge_id INTEGER")
         columns = {r[1] for r in conn.execute("PRAGMA table_info(public_sites)")}
-        if "share_token" not in columns:
+        if columns and "share_token" not in columns:
             conn.execute("ALTER TABLE public_sites ADD COLUMN share_token TEXT")
-        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS public_sites_share_token ON public_sites(share_token) WHERE share_token IS NOT NULL")
+        if columns:
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS public_sites_share_token ON public_sites(share_token) WHERE share_token IS NOT NULL")
         for statement in EXTENSIONS:
             conn.execute(statement)
         conn.execute("PRAGMA user_version=3")

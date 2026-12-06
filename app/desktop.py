@@ -12,7 +12,13 @@ import socket
 
 def configure():
     base=Path(os.environ.get('LOCALAPPDATA',Path.home()/'.local'/'share'))/'NelsonictAI'
-    base.mkdir(parents=True,exist_ok=True)
+    try:
+        base.mkdir(parents=True,exist_ok=True)
+    except OSError:
+        # Some portable/read-only installations cannot create the conventional
+        # per-user data directory. Keep the launcher usable beside the app.
+        base=Path.cwd()/'.nelsonict-ai'
+        base.mkdir(parents=True,exist_ok=True)
     os.environ.setdefault('NELSON_DATA_DIR',str(base/'data'))
     os.environ.setdefault('NELSON_MODELS_DIR',str(base/'models'))
     if not getattr(sys, 'frozen', False):

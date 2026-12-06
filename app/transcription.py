@@ -31,16 +31,15 @@ class TranscriptionRuntime:
         else:
             candidates = [settings.models_dir / model_path, settings.models_dir / "transcription" / model_path]
             local_path = next((candidate for candidate in candidates if candidate.exists()), candidates[-1])
-        # A directory uses a fully offline local model. A named model such as
-        # "small" is fetched once into the faster-whisper cache, then reused
-        # offline on subsequent runs.
+        # Never download a model during a voice request. Rural/offline installs
+        # must have the complete model directory copied in advance.
         local = local_path.exists()
         key = str(local_path) if local else model_name
         with self._lock:
             if self._model is None or self._model_key != key:
                 try:
                     self._model = WhisperModel(
-                        key, device="cpu", compute_type="int8", local_files_only=local,
+                        key, device="cpu", compute_type="int8", local_files_only=True,
                         cpu_threads=settings.transcription_cpu_threads, num_workers=1
                     )
                 except Exception as exc:
@@ -49,8 +48,8 @@ class TranscriptionRuntime:
                             f"Transcription model at {local_path} could not be loaded: {exc}"
                         ) from exc
                     raise RuntimeError(
-                        f"Transcription model '{model_name}' is not installed. Connect once to download it, "
-                        "or set NELSON_TRANSCRIPTION_MODEL to a local faster-whisper model directory."
+                        f"Transcription model '{model_name}' is not installed locally. "
+                        "Install it while online or copy its complete faster-whisper directory to the server."
                     ) from exc
                 self._model_key = key
             try:

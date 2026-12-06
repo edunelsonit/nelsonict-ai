@@ -15,6 +15,25 @@ python -m app.cli run --host 0.0.0.0 --port 8000
 
 Docker also needs NELSON_BIND_ADDRESS=0.0.0.0 and recreated containers. Allow TCP 8000 only from authorised LAN addresses. Users visit http://192.168.10.20:8000. Use HTTPS on networks where you do not trust every device.
 
+## Offline rural deployment
+
+Nelsonict AI can run without internet after provisioning. In a connected
+location, install dependencies or build Docker, copy an instruction-tuned
+`.gguf` model into `models/`, and copy the complete faster-whisper `tiny`
+directory into `models/transcription/tiny/` if voice input is needed. The server
+will not download a transcription model during a voice request.
+
+Optionally copy a Sentence Transformers directory into `embeddings/` and set
+`NELSON_EMBEDDING_MODEL`; keyword search works without it. Set the LAN address
+in `NELSON_ALLOWED_HOSTS`, create the administrator, and test chat, indexing,
+OCR, source previews, backups, and voice input before disconnecting the machine.
+
+Normal login, chat, document extraction, OCR, keyword search, local GGUF
+inference, queues, backups, and approved public assistants operate locally.
+Hugging Face/GGUF downloads, transcription-model downloads, Ollama connections,
+and update checks are optional online operations. Browser microphone access from
+another LAN device may require HTTPS; localhost is treated as a secure context.
+
 ## Ollama on another machine
 
 Install Ollama on the inference machine and pull a model with `ollama pull llama3.2`. Configure Ollama to listen on its LAN address, restrict TCP port 11434 to the Nelsonict server or trusted private network, and enter `http://<ollama-host>:11434` in the administrator dashboard. Test with `curl http://<ollama-host>:11434/api/tags`. Do not expose Ollama directly to the public internet.
